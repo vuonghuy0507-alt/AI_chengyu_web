@@ -1,9 +1,4 @@
-/**
- * scripts/seed.ts
- * Đọc data/idioms.csv và upsert vào bảng public.idioms trên Supabase.
- *
- * Chạy:  npx tsx --env-file=.env.local scripts/seed.ts
- */
+import 'dotenv/config';
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parse } from "csv-parse/sync";
