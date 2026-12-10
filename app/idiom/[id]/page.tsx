@@ -1,5 +1,5 @@
 
-
+import IdiomChat from "@/components/IdiomChat";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -99,6 +99,7 @@ export default async function IdiomDetailPage({
           </section>
         </article>
       </div>
+      <IdiomChat />
     </main>
   );
 }
