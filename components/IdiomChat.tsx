@@ -1,12 +1,13 @@
 
+
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useChat } from "@ai-sdk/react";
+import { DefaultChatTransport } from "ai";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-interface Message {
-  id: number;
-  role: "user" | "ai";
-  content: string;
+interface IdiomChatProps {
+  idiomId: string;
 }
 
 const suggestedQuestions = [
@@ -15,19 +16,42 @@ const suggestedQuestions = [
   "Lỗi hiểu sai phổ biến?",
 ];
 
-export default function IdiomChat() {
-  const [messages, setMessages] = useState<Message[]>([]);
+export default function IdiomChat({ idiomId }: IdiomChatProps) {
   const [input, setInput] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Cấu hình API và gửi idiomId kèm theo request
+  const transport = useMemo(
+    () =>
+      new DefaultChatTransport({
+        api: "/api/chat",
+        body: {
+          idiomId,
+        },
+      }),
+    [idiomId]
+  );
+
+  const {
+    messages,
+    sendMessage,
+    status,
+    error,
+  } = useChat({
+    transport,
+  });
+
+  // Kiểm tra trạng thái AI đang trả lời
+  const isLoading =
+    status === "submitted" || status === "streaming";
 
   // Tự động cuộn xuống tin nhắn mới nhất
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
       behavior: "smooth",
     });
-  }, [messages, isLoading]);
+  }, [messages, status]);
 
   // Gửi tin nhắn
   const handleSend = (text?: string) => {
@@ -35,27 +59,11 @@ export default function IdiomChat() {
 
     if (!message || isLoading) return;
 
-    const userMessage: Message = {
-      id: Date.now(),
-      role: "user",
-      content: message,
-    };
+    sendMessage({
+      text: message,
+    });
 
-    setMessages((prev) => [...prev, userMessage]);
     setInput("");
-    setIsLoading(true);
-
-    // Giả lập AI trả lời sau 1 giây
-    setTimeout(() => {
-      const aiMessage: Message = {
-        id: Date.now() + 1,
-        role: "ai",
-        content: "Đây là câu trả lời thử nghiệm từ AI",
-      };
-
-      setMessages((prev) => [...prev, aiMessage]);
-      setIsLoading(false);
-    }, 1000);
   };
 
   // Xử lý nhấn Enter
@@ -69,54 +77,78 @@ export default function IdiomChat() {
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto mt-8 rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+    <div className="mx-auto mt-8 w-full max-w-4xl overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+
       {/* Header */}
       <div className="border-b border-gray-200 px-6 py-4">
         <h2 className="text-xl font-bold text-gray-800">
           Hỏi AI về thành ngữ này
         </h2>
-        <p className="text-sm text-gray-500 mt-1">
+
+        <p className="mt-1 text-sm text-gray-500">
           Đặt câu hỏi để hiểu rõ hơn về thành ngữ.
         </p>
       </div>
 
       {/* Chat messages */}
-      <div className="h-[350px] overflow-y-auto p-6 space-y-4 bg-gray-50">
+      <div className="h-[350px] space-y-4 overflow-y-auto bg-gray-50 p-6">
+
         {messages.length === 0 && (
           <div className="flex h-full items-center justify-center">
-            <p className="text-sm text-gray-400 text-center">
+            <p className="text-center text-sm text-gray-400">
               Bạn muốn tìm hiểu điều gì về thành ngữ này?
             </p>
           </div>
         )}
 
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={`flex ${
-              message.role === "user"
-                ? "justify-end"
-                : "justify-start"
-            }`}
-          >
+        {messages.map((message) => {
+          const isUser = message.role === "user";
+
+          return (
             <div
-              className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                message.role === "user"
-                  ? "bg-blue-600 text-white rounded-br-none"
-                  : "bg-gray-200 text-gray-800 rounded-bl-none"
+              key={message.id}
+              className={`flex ${
+                isUser ? "justify-end" : "justify-start"
               }`}
             >
-              {message.content}
-            </div>
-          </div>
-        ))}
+              <div
+                className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                  isUser
+                    ? "rounded-br-none bg-blue-600 text-white"
+                    : "rounded-bl-none bg-gray-200 text-gray-800"
+                }`}
+              >
+                {message.parts.map((part, index) => {
+                  if (part.type === "text") {
+                    return (
+                      <span key={index} className="whitespace-pre-wrap">
+                        {part.text}
+                      </span>
+                    );
+                  }
 
-        {/* AI typing indicator */}
+                  return null;
+                })}
+              </div>
+            </div>
+          );
+        })}
+
+        {/* Loading indicator */}
         {isLoading && (
           <div className="flex justify-start">
             <div className="rounded-2xl rounded-bl-none bg-gray-200 px-4 py-3 text-sm text-gray-500">
-              AI đang trả lời...
+              <span className="animate-pulse">
+                AI đang trả lời...
+              </span>
             </div>
+          </div>
+        )}
+
+        {/* Error message */}
+        {error && (
+          <div className="text-sm text-red-500">
+            Đã xảy ra lỗi: {error.message}
           </div>
         )}
 
@@ -145,7 +177,13 @@ export default function IdiomChat() {
       </div>
 
       {/* Input area */}
-      <div className="flex gap-3 p-6">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSend();
+        }}
+        className="flex gap-3 p-6"
+      >
         <input
           type="text"
           value={input}
@@ -157,14 +195,13 @@ export default function IdiomChat() {
         />
 
         <button
-          type="button"
-          onClick={() => handleSend()}
+          type="submit"
           disabled={!input.trim() || isLoading}
           className="rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Gửi
+          {isLoading ? "Đang gửi..." : "Gửi"}
         </button>
-      </div>
+      </form>
     </div>
   );
 }
