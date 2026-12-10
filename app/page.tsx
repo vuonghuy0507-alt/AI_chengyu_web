@@ -29,6 +29,7 @@ const motion = {
 };
 
 const useReducedMotion = () => false;
+import SaveButton from "@/components/SaveButton";
 
 /** Font tiêu đề sang trọng (Google Fonts qua next/font) */
 const playfair = Playfair_Display({
