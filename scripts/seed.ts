@@ -7,7 +7,7 @@ import { createClient } from '@supabase/supabase-js';
 
 /**
  * scripts/seed.ts
- * Đọc data/idioms.csv và upsert vào bảng public.idioms trên Supabase.
+ * Đọc data/idioms.csv (14 cột) và upsert vào bảng public.idioms trên Supabase.
  *
  * Cài đặt:
  *   npm install @supabase/supabase-js csv-parse dotenv
@@ -29,27 +29,34 @@ const CONFLICT_COLUMN = 'hanzi'; // Cột dùng để nhận biết bản ghi đ
 const BATCH_SIZE = 100; // Số dòng mỗi lần upsert
 const CSV_PATH = resolve(process.cwd(), 'data/idioms.csv');
 
-// Danh sách cột của bảng (đều kiểu TEXT), đúng thứ tự trong CSV.
-const COLUMNS = [
-  'hanzi',
-  'pinyin',
-  'hsk_level',
-  'meaning_cn',
-  'meaning_vi',
-  'char_breakdown',
-  'example_hanzi',
-  'example_vi',
-  'origin',
-  'synonyms',
-  'antonyms',
-  'confusables',
-] as const;
+// Ánh xạ: tên cột trong CSV -> tên cột trong bảng Supabase.
+// Thứ tự khai báo ở đây khớp đúng thứ tự 14 cột trong file CSV.
+const COLUMN_MAP = {
+  hanzi: 'hanzi',
+  pinyin: 'pinyin',
+  hsk_level: 'hsk_level',
+  meaning_cn: 'meaning_cn',
+  meaning_vi: 'meaning_vi',
+  char_breakdown: 'char_breakdown',
+  origin: 'origin',
+  story_cn: 'story_cn',
+  story_vi: 'story_vi',
+  example_hanzi: 'example_hanzi',
+  example_vi: 'example_vi',
+  synonyms: 'synonyms',
+  antonyms: 'antonyms',
+  confusables: 'confusables',
+} as const;
 
-type Column = (typeof COLUMNS)[number];
-type IdiomRow = Record<Column, string | null>;
+type CsvColumn = keyof typeof COLUMN_MAP;
+type DbColumn = (typeof COLUMN_MAP)[CsvColumn];
+type IdiomRow = Record<DbColumn, string | null>;
+
+// Danh sách cột CSV theo đúng thứ tự khai báo ở COLUMN_MAP.
+const CSV_COLUMNS = Object.keys(COLUMN_MAP) as CsvColumn[];
 
 // Các cột bắt buộc phải có giá trị.
-const REQUIRED_COLUMNS: Column[] = ['hanzi', 'pinyin', 'meaning_vi'];
+const REQUIRED_COLUMNS: CsvColumn[] = ['hanzi', 'pinyin', 'meaning_vi'];
 
 // ---------------------------------------------------------------------
 // 2. ĐỌC BIẾN MÔI TRƯỜNG
@@ -100,13 +107,24 @@ function readCsv(): Record<string, string>[] {
     throw new Error('File CSV không có dòng dữ liệu nào.');
   }
 
-  // Kiểm tra hàng tiêu đề có đủ các cột cần thiết không.
+  // Kiểm tra hàng tiêu đề có đủ 14 cột không.
   const header = Object.keys(records[0]);
-  const missingColumns = COLUMNS.filter((c) => !header.includes(c));
+  const missingColumns = CSV_COLUMNS.filter((c) => !header.includes(c));
   if (missingColumns.length > 0) {
     throw new Error(
       `CSV thiếu cột: ${missingColumns.join(', ')}.\n` +
         `Tiêu đề hiện có: ${header.join(', ')}`
+    );
+  }
+
+  // Cảnh báo nếu thứ tự cột khác với thứ tự mong đợi (không chặn, vì ánh xạ theo tên cột).
+  const sameOrder =
+    header.length === CSV_COLUMNS.length && CSV_COLUMNS.every((c, i) => header[i] === c);
+  if (!sameOrder) {
+    console.warn(
+      '⚠️  Thứ tự hoặc số lượng cột trong CSV khác với thứ tự mong đợi.\n' +
+        `   Mong đợi: ${CSV_COLUMNS.join(', ')}\n` +
+        `   Thực tế : ${header.join(', ')}`
     );
   }
 
@@ -120,15 +138,15 @@ function readCsv(): Record<string, string>[] {
 function toRow(record: Record<string, string>, index: number): IdiomRow {
   const row = {} as IdiomRow;
 
-  for (const col of COLUMNS) {
-    const value = (record[col] ?? '').trim();
-    row[col] = value === '' ? null : value; // Ô trống -> NULL (ví dụ hsk_level để trống)
+  for (const csvCol of CSV_COLUMNS) {
+    const value = (record[csvCol] ?? '').trim();
+    row[COLUMN_MAP[csvCol]] = value === '' ? null : value; // Ô trống -> NULL
   }
 
   // Kiểm tra các cột bắt buộc (index + 1 = số thứ tự dòng dữ liệu, không tính tiêu đề).
-  for (const col of REQUIRED_COLUMNS) {
-    if (!row[col]) {
-      throw new Error(`Dòng dữ liệu thứ ${index + 1}: cột "${col}" không được để trống.`);
+  for (const csvCol of REQUIRED_COLUMNS) {
+    if (!row[COLUMN_MAP[csvCol]]) {
+      throw new Error(`Dòng dữ liệu thứ ${index + 1}: cột "${csvCol}" không được để trống.`);
     }
   }
 
@@ -193,9 +211,9 @@ async function main() {
 
   // Bước 4: tổng kết
   console.log('------------------------------------');
-  console.log(`Số dòng đã đọc từ CSV   : ${records.length}`);
-  console.log(`Số dòng sau khi loại trùng: ${rows.length}`);
-  console.log(`Số dòng upsert thành công: ${upserted}`);
+  console.log(`Số dòng đã đọc từ CSV      : ${records.length}`);
+  console.log(`Số dòng sau khi loại trùng : ${rows.length}`);
+  console.log(`Số dòng upsert thành công  : ${upserted}`);
 }
 
 main().catch((err) => {
