@@ -99,7 +99,7 @@ export default async function IdiomDetailPage({
           </section>
         </article>
       </div>
-      <IdiomChat />
+     <IdiomChat idiomId={id} />
     </main>
   );
 }

@@ -1,19 +1,26 @@
 import { google } from '@ai-sdk/google';
 import { streamText } from 'ai';
-import { supabase } from '@/lib/supabase';
+import { createClient } from '@/lib/supabase/server';
 
 // Cấu hình thời gian chạy tối đa cho API (Vercel Edge/Node)
 export const maxDuration = 30;
 
+// Định nghĩa kiểu dữ liệu cho idiom để sửa lỗi 'any'
+interface Idiom {
+  word: string;
+  pinyin: string;
+  explanation: string;
+}
+
 export async function POST(req: Request) {
   try {
     const { messages } = await req.json();
-
+    const supabase = await createClient();
     // Lấy câu hỏi mới nhất của người dùng
     const lastMessage = messages[messages.length - 1];
     const userQuery = lastMessage.content;
 
-    // 1. Tìm kiếm dữ liệu liên quan trong Supabase (dùng hàm searchIdioms của B)
+    // 1. Tìm kiếm dữ liệu liên quan trong Supabase
     const { data: idioms, error } = await supabase
       .from('idioms')
       .select('word, pinyin, explanation')
@@ -27,7 +34,8 @@ export async function POST(req: Request) {
     // 2. Tạo ngữ cảnh (Context) từ dữ liệu tìm được
     let context = "Không tìm thấy thành ngữ nào liên quan trong cơ sở dữ liệu.";
     if (idioms && idioms.length > 0) {
-      context = idioms.map((item) => 
+      // Sử dụng interface Idiom để định nghĩa kiểu cho item
+      context = (idioms as Idiom[]).map((item) => 
         `- Thành ngữ: ${item.word} (Pinyin: ${item.pinyin}). Giải thích: ${item.explanation}`
       ).join('\n');
     }
@@ -35,7 +43,6 @@ export async function POST(req: Request) {
     // 3. Gọi Gemini và trả về kết quả dạng stream
     const result = await streamText({
       model: google('gemini-1.5-flash'), 
-      // SYSTEM PROMPT ĐÃ ĐƯỢC NÂNG CẤP CHI TIẾT
       system: `Bạn là một Chuyên gia Hán ngữ học (Chinese Linguist) với hơn 10 năm kinh nghiệm giảng dạy và nghiên cứu về thành ngữ tiếng Trung (Chengyu). 
       Nhiệm vụ của bạn là hướng dẫn, giải đáp và phân tích thành ngữ cho người học một cách sâu sắc, dễ hiểu và truyền cảm hứng.
 
@@ -58,8 +65,8 @@ export async function POST(req: Request) {
       messages,
     });
 
-    // Trả về stream cho client
-    return result.toDataStreamResponse();
+    // Sửa lỗi hàm toDataStreamResponse -> toTextStreamResponse
+    return result.toTextStreamResponse();
 
   } catch (error) {
     console.error("Lỗi API Chat:", error);

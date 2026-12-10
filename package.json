@@ -8,8 +8,9 @@
     "start": "next start",
     "lint": "eslint"
   },
-  "dependencies":{ 
+  "dependencies": {
     "@ai-sdk/google": "^4.0.137",
+    "@ai-sdk/react": "^4.0.199",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "ai": "^7.1.4",
