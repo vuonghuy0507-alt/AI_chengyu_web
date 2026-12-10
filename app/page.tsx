@@ -4,7 +4,8 @@ import { useState, type ComponentProps } from "react";
 import Image from "next/image";
 import { Playfair_Display } from "next/font/google";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client"; // Import Supabase client
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
 
 type MotionDivProps = ComponentProps<"div"> & {
   animate?: unknown;
@@ -279,6 +280,22 @@ export default function Home() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-sky-200">
       <style dangerouslySetInnerHTML={{ __html: css }} />
+
+      {/* ======================= THANH MENU ĐĂNG NHẬP ======================= */}
+      <div className="absolute top-4 right-4 z-50 flex gap-3">
+        <Link 
+          href="/login" 
+          className="px-5 py-2.5 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-full text-white font-semibold transition shadow-lg border border-white/30"
+        >
+          Đăng nhập
+        </Link>
+        <Link 
+          href="/signup" 
+          className="px-5 py-2.5 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 rounded-full text-white font-semibold transition shadow-lg"
+        >
+          Đăng ký
+        </Link>
+      </div>
 
       {/* ============================ BẦU TRỜI ============================ */}
       <section
