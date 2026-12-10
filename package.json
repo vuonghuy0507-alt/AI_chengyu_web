@@ -9,10 +9,16 @@
     "lint": "eslint"
   },
   "dependencies": {
+<<<<<<< HEAD
     "@ai-sdk/google": "^4.0.137",
     "@supabase/ssr": "^0.12.7",
+=======
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
+>>>>>>> c384feb8079af498b2be3e0fe48d5b3ff26116b7
     "ai": "^7.1.4",
     "csv-parse": "^7.0.3",
+    "dotenv": "^18.0.10",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
