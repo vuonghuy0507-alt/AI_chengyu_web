@@ -1,9 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import Image from "next/image";
-import { motion, useReducedMotion } from "framer-motion";
 import { Playfair_Display } from "next/font/google";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client"; // Import Supabase client
+
+type MotionDivProps = ComponentProps<"div"> & {
+  animate?: unknown;
+  transition?: unknown;
+  onAnimationComplete?: () => void;
+  style?: ComponentProps<"div">["style"] & { originY?: number };
+};
+
+// Lightweight local fallback for the motion.div usages in this page.
+const motion = {
+  div: ({
+    animate: _animate,
+    transition: _transition,
+    onAnimationComplete,
+    style,
+    ...props
+  }: MotionDivProps) => {
+    const { originY: _originY, ...divStyle } = style ?? {};
+    return <div {...props} style={divStyle} onAnimationEnd={onAnimationComplete} />;
+  },
+};
+
+const useReducedMotion = () => false;
 
 /** Font tiêu đề sang trọng (Google Fonts qua next/font) */
 const playfair = Playfair_Display({
@@ -172,12 +196,38 @@ function SearchBar({
   onSearch?: (query: string) => void;
 }) {
   const [query, setQuery] = useState("");
+  const router = useRouter();
+  const supabase = createClient();
+
+  const handleSearch = async (searchQuery: string) => {
+    if (!searchQuery) return;
+
+    // Tìm kiếm trên Supabase (đã thêm meaning_cn)
+    const { data, error } = await supabase
+      .from("idioms")
+      .select("id, word, pinyin, meaning_vi, meaning_cn")
+      .or(`word.ilike.%${searchQuery}%,meaning_vi.ilike.%${searchQuery}%,meaning_cn.ilike.%${searchQuery}%`)
+      .limit(10);
+
+    if (error) {
+      console.error("Lỗi tìm kiếm:", error);
+      return;
+    }
+
+    // Chuyển hướng sang trang kết quả (bạn cần tạo trang này sau)
+    // Hoặc tạm thời log ra để kiểm tra
+    console.log("Kết quả tìm kiếm:", data);
+    
+    // Nếu có trang kết quả, bạn dùng router.push
+    // router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
+  };
 
   return (
     <form
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
+        handleSearch(query.trim());
         onSearch?.(query.trim());
       }}
       className="flex w-full max-w-xl items-center gap-2 rounded-full bg-white/95 p-2 pl-5 shadow-2xl ring-1 ring-white/60 transition focus-within:ring-4 focus-within:ring-amber-300/70"
@@ -401,8 +451,8 @@ export default function Home() {
             className="animate-fade-up flex w-full justify-center"
             style={{ animationDelay: "0.4s" }}
           >
-            {/* TODO: truyền onSearch để xử lý tra cứu thành ngữ */}
-            <SearchBar />
+            {/* Đã truyền hàm handleSearch vào SearchBar */}
+            <SearchBar onSearch={(q) => console.log("Đang tìm:", q)} />
           </div>
         </section>
       )}

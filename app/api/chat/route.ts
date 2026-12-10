@@ -5,25 +5,28 @@ import { createClient } from '@/lib/supabase/server';
 // Cấu hình thời gian chạy tối đa cho API (Vercel Edge/Node)
 export const maxDuration = 30;
 
-// Định nghĩa kiểu dữ liệu cho idiom để sửa lỗi 'any'
+// Định nghĩa kiểu dữ liệu cho idiom (đã thêm 2 cột mới)
 interface Idiom {
   word: string;
   pinyin: string;
   explanation: string;
+  story_vi: string | null;
+  example_vi: string | null;
 }
 
 export async function POST(req: Request) {
   try {
     const { messages } = await req.json();
     const supabase = await createClient();
+    
     // Lấy câu hỏi mới nhất của người dùng
     const lastMessage = messages[messages.length - 1];
     const userQuery = lastMessage.content;
 
-    // 1. Tìm kiếm dữ liệu liên quan trong Supabase
+    // 1. Tìm kiếm dữ liệu liên quan trong Supabase (đã thêm story_vi, example_vi)
     const { data: idioms, error } = await supabase
       .from('idioms')
-      .select('word, pinyin, explanation')
+      .select('word, pinyin, explanation, story_vi, example_vi')
       .or(`word.ilike.%${userQuery}%,pinyin.ilike.%${userQuery}%`)
       .limit(3); 
 
@@ -34,9 +37,9 @@ export async function POST(req: Request) {
     // 2. Tạo ngữ cảnh (Context) từ dữ liệu tìm được
     let context = "Không tìm thấy thành ngữ nào liên quan trong cơ sở dữ liệu.";
     if (idioms && idioms.length > 0) {
-      // Sử dụng interface Idiom để định nghĩa kiểu cho item
+      // Cập nhật prompt để AI có thêm ngữ cảnh từ story và example
       context = (idioms as Idiom[]).map((item) => 
-        `- Thành ngữ: ${item.word} (Pinyin: ${item.pinyin}). Giải thích: ${item.explanation}`
+        `- Thành ngữ: ${item.word} (Pinyin: ${item.pinyin}). Giải thích: ${item.explanation}.\n  Câu chuyện: ${item.story_vi || 'Không có'}.\n  Ví dụ: ${item.example_vi || 'Không có'}`
       ).join('\n');
     }
 
@@ -65,7 +68,7 @@ export async function POST(req: Request) {
       messages,
     });
 
-    // Sửa lỗi hàm toDataStreamResponse -> toTextStreamResponse
+    // Trả về stream cho client
     return result.toTextStreamResponse();
 
   } catch (error) {
