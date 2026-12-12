@@ -16,7 +16,7 @@ async function CollectionList() {
     .from('saved_idioms')
     .select(`
       idiom_id,
-      idioms ( id, hanzi, pinyin, meaning_vi )
+      idioms ( id, hanzi, pinyin, meaning_vi, hsk_level )
     `)
     .eq('user_id', user.id)
 
