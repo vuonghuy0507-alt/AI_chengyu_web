@@ -174,7 +174,8 @@ export default function Home() {
     });
 
     return () => subscription.unsubscribe();
-  }, [supabase.auth]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Chỉ chạy 1 lần khi mount
 
   const handleStart = () => {
     if (phase === "idle") setPhase("wave");
@@ -404,5 +405,3 @@ export default function Home() {
     </main>
   );
 }
-
-
