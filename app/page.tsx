@@ -1,53 +1,23 @@
 "use client";
 
-import { useState, useEffect, type ComponentProps } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import { Playfair_Display } from "next/font/google";
-import { useRouter } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
+import SearchBar from "@/components/SearchBar";
 
-type MotionDivProps = ComponentProps<"div"> & {
-  animate?: unknown;
-  transition?: unknown;
-  onAnimationComplete?: () => void;
-  style?: ComponentProps<"div">["style"] & { originY?: number };
-};
-
-// Lightweight local fallback for the motion.div usages in this page.
-const motion = {
-  div: ({
-    animate: _animate,
-    transition: _transition,
-    onAnimationComplete,
-    style,
-    ...props
-  }: MotionDivProps) => {
-    const { originY: _originY, ...divStyle } = style ?? {};
-    return <div {...props} style={divStyle} onAnimationEnd={onAnimationComplete} />;
-  },
-};
-
-const useReducedMotion = () => false;
-
-/** Font tiêu đề sang trọng (Google Fonts qua next/font) */
 const playfair = Playfair_Display({
   subsets: ["latin", "vietnamese"],
   weight: ["700", "900"],
   display: "swap",
 });
 
-/**
- * Các giai đoạn chuyển cảnh:
- *  idle -> wave (sóng lớn) -> sailing (thuyền rời đi) -> learn (tìm kiếm)
- */
 type Phase = "idle" | "wave" | "sailing" | "learn";
 
-/* ------------------------------------------------------------------ */
-/* Keyframes CSS cho các phần còn lại (sóng, bong bóng, mặt trời...)   */
-/* Thuyền và mây dùng Framer Motion nên không cần keyframes ở đây.     */
-/* ------------------------------------------------------------------ */
 const css = `
   @keyframes wave-x {
     from { transform: translateX(0); }
@@ -84,7 +54,6 @@ const css = `
   }
 `;
 
-/* Bong bóng: dữ liệu cố định (không dùng Math.random để tránh lỗi hydration) */
 const bubbles = [
   { left: "6%", size: 10, duration: 9, delay: 0 },
   { left: "14%", size: 16, duration: 12, delay: 3 },
@@ -100,9 +69,6 @@ const bubbles = [
   { left: "94%", size: 10, duration: 10, delay: 3 },
 ];
 
-/* ------------------------------------------------------------------ */
-/* Sóng nước ở đường chân trời (SVG lặp liền mạch)                     */
-/* ------------------------------------------------------------------ */
 const wavePath =
   "M0 60 Q180 0 360 60 T720 60 T1080 60 T1440 60 T1800 60 T2160 60 T2520 60 T2880 60 V140 H0 Z";
 
@@ -131,9 +97,6 @@ function Wave({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Con sóng lớn tràn qua màn hình                                      */
-/* ------------------------------------------------------------------ */
 const bigWaveBody =
   "M0 0 H820 C900 0 960 80 930 170 C905 240 965 265 940 340 C915 410 985 450 950 530 C935 570 960 600 1000 600 H0 Z";
 const bigWaveFront =
@@ -187,105 +150,31 @@ function BigWave({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Thanh tìm kiếm (SearchBar)                                          */
-/* ------------------------------------------------------------------ */
-function SearchBar({
-  placeholder = "Nhập thành ngữ cần tìm...",
-  onSearch,
-}: {
-  placeholder?: string;
-  onSearch?: (query: string) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const router = useRouter();
-  const supabase = createClient();
-
-  const handleSearch = async (searchQuery: string) => {
-    if (!searchQuery) return;
-
-    // Tìm kiếm trên Supabase (đã thêm meaning_cn)
-    const { data, error } = await supabase
-      .from("idioms")
-      .select("id, word, pinyin, meaning_vi, meaning_cn")
-      .or(`word.ilike.%${searchQuery}%,meaning_vi.ilike.%${searchQuery}%,meaning_cn.ilike.%${searchQuery}%`)
-      .limit(10);
-
-    if (error) {
-      console.error("Lỗi tìm kiếm:", error);
-      return;
-    }
-
-    console.log("Kết quả tìm kiếm:", data);
-  };
-
-  return (
-    <form
-      role="search"
-      onSubmit={(e) => {
-        e.preventDefault();
-        handleSearch(query.trim());
-        onSearch?.(query.trim());
-      }}
-      className="flex w-full max-w-xl items-center gap-2 rounded-full bg-white/95 p-2 pl-5 shadow-2xl ring-1 ring-white/60 transition focus-within:ring-4 focus-within:ring-amber-300/70"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        className="h-5 w-5 shrink-0 text-slate-400"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        aria-hidden="true"
-      >
-        <circle cx="11" cy="11" r="7" />
-        <path d="M20 20l-3.5-3.5" />
-      </svg>
-
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={placeholder}
-        aria-label="Tìm kiếm thành ngữ"
-        className="min-w-0 flex-1 bg-transparent py-2 text-base text-slate-800 placeholder:text-slate-400 focus:outline-none sm:text-lg"
-      />
-
-      <button
-        type="submit"
-        className="rounded-full bg-gradient-to-b from-amber-300 to-orange-500 px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:scale-105 hover:brightness-110 active:scale-100 sm:px-7 sm:text-base"
-      >
-        Tìm
-      </button>
-    </form>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Trang chính                                                         */
-/* ------------------------------------------------------------------ */
 export default function Home() {
+  const router = useRouter();
   const [phase, setPhase] = useState<Phase>("idle");
   const reduceMotion = useReducedMotion();
-  
-  // State quản lý user và supabase client
+
   const [user, setUser] = useState<User | null>(null);
   const supabase = createClient();
 
-  // Lắng nghe trạng thái đăng nhập
   useEffect(() => {
     const getUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       setUser(user);
     };
     getUser();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [supabase.auth]);
 
   const handleStart = () => {
     if (phase === "idle") setPhase("wave");
@@ -298,10 +187,9 @@ export default function Home() {
       {/* ======================= THANH MENU TÀI KHOẢN ======================= */}
       <div className="absolute top-4 right-4 z-50 flex gap-3 items-center">
         {user ? (
-          // Đã đăng nhập: Hiện tên + nút Đăng xuất
           <>
             <span className="px-4 py-2 bg-white/20 backdrop-blur-md rounded-full text-white font-semibold shadow-lg border border-white/30">
-              Chào, {user.email?.split('@')[0]}!
+              Chào, {user.email?.split("@")[0]}!
             </span>
             <button
               onClick={async () => {
@@ -314,16 +202,15 @@ export default function Home() {
             </button>
           </>
         ) : (
-          // Chưa đăng nhập: Hiện 2 nút Đăng nhập / Đăng ký
           <>
-            <Link 
-              href="/login" 
+            <Link
+              href="/login"
               className="px-5 py-2.5 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-full text-white font-semibold transition shadow-lg border border-white/30"
             >
               Đăng nhập
             </Link>
-            <Link 
-              href="/signup" 
+            <Link
+              href="/signup"
               className="px-5 py-2.5 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 rounded-full text-white font-semibold transition shadow-lg"
             >
               Đăng ký
@@ -443,7 +330,10 @@ export default function Home() {
             </p>
             <h1
               className={`${playfair.className} text-5xl font-black leading-tight text-white sm:text-6xl md:text-7xl`}
-              style={{ textShadow: "0 4px 0 rgba(30,64,175,0.35), 0 10px 24px rgba(7,89,133,0.5)" }}
+              style={{
+                textShadow:
+                  "0 4px 0 rgba(30,64,175,0.35), 0 10px 24px rgba(7,89,133,0.5)",
+              }}
             >
               Câu Cá <span className="text-amber-300">Thành Ngữ</span>
             </h1>
@@ -469,10 +359,17 @@ export default function Home() {
 
       {/* ============================ SÓNG LỚN ============================ */}
       {phase === "wave" && (
-        <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden="true">
+        <div
+          className="pointer-events-none fixed inset-0 z-40 overflow-hidden"
+          aria-hidden="true"
+        >
           <BigWave fill="fill-sky-200" delay={0} foam />
           <BigWave fill="fill-blue-500" delay={0.2} />
-          <BigWave fill="fill-blue-800" delay={0.4} onEnd={() => setPhase("sailing")} />
+          <BigWave
+            fill="fill-blue-800"
+            delay={0.4}
+            onEnd={() => setPhase("sailing")}
+          />
         </div>
       )}
 
@@ -484,7 +381,10 @@ export default function Home() {
         >
           <h2
             className={`${playfair.className} animate-fade-up text-4xl font-black text-white sm:text-5xl md:text-6xl`}
-            style={{ textShadow: "0 4px 0 rgba(30,64,175,0.35), 0 10px 24px rgba(7,89,133,0.5)" }}
+            style={{
+              textShadow:
+                "0 4px 0 rgba(30,64,175,0.35), 0 10px 24px rgba(7,89,133,0.5)",
+            }}
           >
             Bắt đầu <span className="text-amber-300">học thành ngữ</span>
           </h2>
@@ -493,10 +393,16 @@ export default function Home() {
             className="animate-fade-up flex w-full justify-center"
             style={{ animationDelay: "0.4s" }}
           >
-            <SearchBar onSearch={(q) => console.log("Đang tìm:", q)} />
+            <SearchBar
+              onSearch={(query) =>
+                router.push(`/?q=${encodeURIComponent(query)}`)
+              }
+            />
           </div>
         </section>
       )}
     </main>
   );
 }
+
+
