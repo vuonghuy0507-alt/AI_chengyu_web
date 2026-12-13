@@ -40,3 +40,23 @@ export async function getIdiomById(id: string) {
   if (error) return null
   return data
 }
+// Hàm tìm kiếm thành ngữ theo chữ Hán, Pinyin hoặc Nghĩa tiếng Việt
+export async function searchIdioms(query: string) {
+  const supabase = await createClient()
+  
+  if (!query) return []
+
+  // Dùng ilike để tìm kiếm không phân biệt hoa thường, tìm gần đúng
+  const { data, error } = await supabase
+    .from('idioms')
+    .select('*')
+    .or(`hanzi.ilike.%${query}%,pinyin.ilike.%${query}%,meaning_vi.ilike.%${query}%`)
+    .limit(20) // Giới hạn 20 kết quả để web không bị lag
+
+  if (error) {
+    console.error('Lỗi tìm kiếm:', error)
+    return []
+  }
+
+  return data
+}
