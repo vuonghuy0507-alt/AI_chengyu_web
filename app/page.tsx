@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type ComponentProps } from "react";
+import { useState, useEffect, type ComponentProps } from "react";
 import Image from "next/image";
 import { Playfair_Display } from "next/font/google";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import type { User } from "@supabase/supabase-js";
 
 type MotionDivProps = ComponentProps<"div"> & {
   animate?: unknown;
@@ -215,12 +216,7 @@ function SearchBar({
       return;
     }
 
-    // Chuyển hướng sang trang kết quả (bạn cần tạo trang này sau)
-    // Hoặc tạm thời log ra để kiểm tra
     console.log("Kết quả tìm kiếm:", data);
-    
-    // Nếu có trang kết quả, bạn dùng router.push
-    // router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
   };
 
   return (
@@ -270,8 +266,26 @@ function SearchBar({
 /* ------------------------------------------------------------------ */
 export default function Home() {
   const [phase, setPhase] = useState<Phase>("idle");
-  // Người dùng bật "giảm chuyển động" => tắt đung đưa/trôi mây liên tục
   const reduceMotion = useReducedMotion();
+  
+  // State quản lý user và supabase client
+  const [user, setUser] = useState<User | null>(null);
+  const supabase = createClient();
+
+  // Lắng nghe trạng thái đăng nhập
+  useEffect(() => {
+    const getUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      setUser(user);
+    };
+    getUser();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   const handleStart = () => {
     if (phase === "idle") setPhase("wave");
@@ -281,20 +295,41 @@ export default function Home() {
     <main className="relative min-h-screen overflow-hidden bg-sky-200">
       <style dangerouslySetInnerHTML={{ __html: css }} />
 
-      {/* ======================= THANH MENU ĐĂNG NHẬP ======================= */}
-      <div className="absolute top-4 right-4 z-50 flex gap-3">
-        <Link 
-          href="/login" 
-          className="px-5 py-2.5 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-full text-white font-semibold transition shadow-lg border border-white/30"
-        >
-          Đăng nhập
-        </Link>
-        <Link 
-          href="/signup" 
-          className="px-5 py-2.5 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 rounded-full text-white font-semibold transition shadow-lg"
-        >
-          Đăng ký
-        </Link>
+      {/* ======================= THANH MENU TÀI KHOẢN ======================= */}
+      <div className="absolute top-4 right-4 z-50 flex gap-3 items-center">
+        {user ? (
+          // Đã đăng nhập: Hiện tên + nút Đăng xuất
+          <>
+            <span className="px-4 py-2 bg-white/20 backdrop-blur-md rounded-full text-white font-semibold shadow-lg border border-white/30">
+              Chào, {user.email?.split('@')[0]}!
+            </span>
+            <button
+              onClick={async () => {
+                await supabase.auth.signOut();
+                window.location.reload();
+              }}
+              className="px-5 py-2.5 bg-red-500/80 hover:bg-red-600 rounded-full text-white font-semibold transition shadow-lg"
+            >
+              Đăng xuất
+            </button>
+          </>
+        ) : (
+          // Chưa đăng nhập: Hiện 2 nút Đăng nhập / Đăng ký
+          <>
+            <Link 
+              href="/login" 
+              className="px-5 py-2.5 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-full text-white font-semibold transition shadow-lg border border-white/30"
+            >
+              Đăng nhập
+            </Link>
+            <Link 
+              href="/signup" 
+              className="px-5 py-2.5 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 rounded-full text-white font-semibold transition shadow-lg"
+            >
+              Đăng ký
+            </Link>
+          </>
+        )}
       </div>
 
       {/* ============================ BẦU TRỜI ============================ */}
@@ -302,7 +337,6 @@ export default function Home() {
         aria-hidden="true"
         className="absolute inset-x-0 top-0 h-[42%] overflow-hidden bg-gradient-to-b from-sky-400 via-sky-300 to-sky-200"
       >
-        {/* Ảnh mây (public/clouds.png): phủ kín bầu trời, trôi qua lại rất chậm */}
         <motion.div
           className="absolute inset-y-0 -inset-x-[6%]"
           animate={reduceMotion ? undefined : { x: ["-4%", "4%"] }}
@@ -323,7 +357,6 @@ export default function Home() {
           />
         </motion.div>
 
-        {/* Mặt trời */}
         <div className="absolute right-[7%] top-[9%]">
           <div className="animate-sun absolute -inset-8 rounded-full bg-yellow-200/70 blur-2xl" />
           <div className="relative h-16 w-16 rounded-full bg-gradient-to-br from-yellow-200 to-amber-400 shadow-[0_0_40px_10px_rgba(253,224,71,0.6)] sm:h-20 sm:w-20" />
@@ -339,7 +372,6 @@ export default function Home() {
 
         <div className="pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-white/20 to-transparent" />
 
-        {/* Bong bóng nước */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           {bubbles.map((b, i) => (
             <span
@@ -358,20 +390,16 @@ export default function Home() {
       </section>
 
       {/* ============================ CON THUYỀN ============================ */}
-      {/* Thuyền biến mất hẳn khi sang giai đoạn "learn" */}
       {phase !== "learn" && (
         <div className="pointer-events-none absolute inset-x-0 top-[42%] z-10 -translate-y-[72%]">
-          {/* Lớp ngoài (Framer Motion): trôi ra khỏi màn hình khi phase = "sailing" */}
           <motion.div
             className="flex justify-center"
             animate={{ x: phase === "sailing" ? "calc(60vw + 400px)" : 0 }}
             transition={{ duration: 5, ease: "easeIn" }}
             onAnimationComplete={() => {
-              // Thuyền đi khuất => hiện phần học thành ngữ
               if (phase === "sailing") setPhase("learn");
             }}
           >
-            {/* Lớp trong (Framer Motion): đung đưa lên xuống + nghiêng nhẹ */}
             <motion.div
               style={{ originY: 0.85 }}
               animate={
@@ -385,8 +413,6 @@ export default function Home() {
                 ease: "easeInOut",
               }}
             >
-              {/* Ảnh thuyền (public/boat.png).
-                  width/height chỉ dùng để giữ tỉ lệ ảnh: hãy sửa cho khớp kích thước thật. */}
               <Image
                 src="/boat.png"
                 alt="Thuyền gỗ của người câu cá"
@@ -400,7 +426,6 @@ export default function Home() {
         </div>
       )}
 
-      {/* Sóng phía trước thuyền để thân thuyền "chìm" vào nước */}
       <div className="pointer-events-none absolute inset-x-0 top-[42%] z-20 h-16 -translate-y-2 overflow-hidden sm:h-20">
         <Wave className="top-0 fill-blue-400/90" duration={10} reverse />
       </div>
@@ -468,7 +493,6 @@ export default function Home() {
             className="animate-fade-up flex w-full justify-center"
             style={{ animationDelay: "0.4s" }}
           >
-            {/* Đã truyền hàm handleSearch vào SearchBar */}
             <SearchBar onSearch={(q) => console.log("Đang tìm:", q)} />
           </div>
         </section>
