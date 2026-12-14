@@ -40,7 +40,7 @@ app/            trang + API (api/chat, daily, enrich, exercises, handwriting, id
 components/     giao diện (Navbar, ChatWidget, DailyCatch, FishingScene, Decor SVG, dict/*)
 lib/            data.ts (truy vấn Supabase), gemini.ts, hanviet.ts, i18n.tsx, types.ts
 supabase/       file SQL
-scripts/        seed dữ liệu (đã sửa theo cột meaning_vn / story_vn)
+scripts/        seed / dịch dữ liệu (cột meaning_vi, story_vi). Web tự nhận cả tên meaning_vn / story_vn.
 ```
 
 ## Dữ liệu mở dùng kèm

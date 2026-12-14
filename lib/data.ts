@@ -2,8 +2,37 @@ import "server-only";
 import { IS_DEMO } from "./env";
 import { createClient } from "./supabase/server";
 import { demoIdioms, demoSaved } from "./demo";
-import { LITE_COLUMNS, type Idiom, type IdiomLite } from "./types";
+import { type Idiom, type IdiomLite } from "./types";
 import { HAN_RE, stripTones } from "./pinyin";
+
+/* ====================== TỰ NHẬN DIỆN TÊN CỘT TIẾNG VIỆT ======================
+ * Bảng idioms có thể đặt tên cột nghĩa tiếng Việt là `meaning_vi` hoặc `meaning_vn`
+ * (tương tự `story_vi` / `story_vn`). Code tự dò 1 lần rồi nhớ lại, nên đổi tên cột không làm hỏng web.
+ */
+type SB = Awaited<ReturnType<typeof createClient>>;
+let vnColCache: string | null = null;
+async function vnCol(supabase: SB): Promise<string> {
+  if (vnColCache) return vnColCache;
+  for (const c of ["meaning_vi", "meaning_vn"]) {
+    const { error } = await supabase.from("idioms").select(c).limit(1);
+    if (!error) return (vnColCache = c);
+  }
+  return (vnColCache = "meaning_vi");
+}
+async function liteCols(supabase: SB) {
+  return `id, hanzi, pinyin, ${await vnCol(supabase)}, meaning_cn, hsk_level`;
+}
+/** Chuẩn hóa 1 dòng DB về kiểu Idiom dùng trong code (meaning_vn / story_vn) */
+function norm<T extends object>(row: T): T & Idiom {
+  const r = row as Record<string, unknown>;
+  return {
+    ...(row as T & Idiom),
+    id: String(r.id),
+    meaning_vn: (r.meaning_vn ?? r.meaning_vi ?? null) as string | null,
+    story_vn: (r.story_vn ?? r.story_vi ?? null) as string | null,
+  };
+}
+const normAll = <T extends object>(rows: T[] | null | undefined) => (rows || []).map(norm);
 
 /* ============================== NGƯỜI DÙNG ============================== */
 
@@ -67,11 +96,12 @@ export async function searchIdioms(query: string, limit = 20): Promise<IdiomLite
   }
 
   const supabase = await createClient();
+  const vn = await vnCol(supabase);
   const filters: string[] = [];
   if (HAN_RE.test(q)) {
     filters.push(`hanzi.ilike.%${q}%`, `meaning_cn.ilike.%${q}%`);
   } else {
-    filters.push(`pinyin.ilike.%${q}%`, `meaning_vn.ilike.%${q}%`);
+    filters.push(`pinyin.ilike.%${q}%`, `${vn}.ilike.%${q}%`);
     // Pinyin gõ không dấu: "hua she" -> khớp "huà shé" (mỗi nguyên âm thay bằng ký tự đại diện _)
     if (/^[a-zü\s]+$/i.test(q)) {
       filters.push(`pinyin.ilike.%${q.toLowerCase().replace(/[aeiouüv]/g, "_")}%`);
@@ -79,14 +109,14 @@ export async function searchIdioms(query: string, limit = 20): Promise<IdiomLite
   }
   const { data, error } = await supabase
     .from("idioms")
-    .select(LITE_COLUMNS)
+    .select(await liteCols(supabase))
     .or(filters.join(","))
     .limit(60);
   if (error) {
     console.error("Lỗi tìm kiếm:", error.message);
     return [];
   }
-  return rank((data || []) as IdiomLite[], q).slice(0, limit);
+  return rank(normAll(data as object[]) as IdiomLite[], q).slice(0, limit);
 }
 
 /* ============================== LẤY DỮ LIỆU ============================== */
@@ -96,7 +126,7 @@ export async function getIdiom(id: string): Promise<Idiom | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("idioms").select("*").eq("id", id).maybeSingle();
   if (error) console.error("Lỗi lấy thành ngữ:", error.message);
-  return (data as Idiom) || null;
+  return data ? norm(data as object) : null;
 }
 
 export async function getIdiomsByIds(ids: string[]): Promise<Idiom[]> {
@@ -105,7 +135,7 @@ export async function getIdiomsByIds(ids: string[]): Promise<Idiom[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("idioms").select("*").in("id", ids);
   if (error) console.error("Lỗi lấy danh sách:", error.message);
-  return (data as Idiom[]) || [];
+  return normAll(data as object[]);
 }
 
 export async function getIdiomsByHanzi(list: string[]): Promise<IdiomLite[]> {
@@ -113,8 +143,9 @@ export async function getIdiomsByHanzi(list: string[]): Promise<IdiomLite[]> {
   if (!uniq.length) return [];
   if (IS_DEMO) return demoIdioms().filter((i) => uniq.includes(i.hanzi)).map(toLite);
   const supabase = await createClient();
-  const { data } = await supabase.from("idioms").select(LITE_COLUMNS).in("hanzi", uniq);
-  return (data as IdiomLite[]) || [];
+  const { data, error } = await supabase.from("idioms").select(await liteCols(supabase)).in("hanzi", uniq);
+  if (error) console.error("Lỗi lấy theo chữ Hán:", error.message);
+  return normAll(data as object[]) as IdiomLite[];
 }
 
 /** Lấy 1 thành ngữ ngẫu nhiên, ưu tiên thành ngữ đã có nghĩa tiếng Việt */
@@ -124,16 +155,17 @@ export async function randomIdiom(): Promise<Idiom | null> {
     return all[Math.floor(Math.random() * all.length)];
   }
   const supabase = await createClient();
+  const vn = await vnCol(supabase);
   const tryPick = async (onlyVn: boolean) => {
     let countQ = supabase.from("idioms").select("id", { count: "exact", head: true });
-    if (onlyVn) countQ = countQ.not("meaning_vn", "is", null);
+    if (onlyVn) countQ = countQ.not(vn, "is", null);
     const { count } = await countQ;
     if (!count) return null;
     const offset = Math.floor(Math.random() * count);
     let q = supabase.from("idioms").select("*");
-    if (onlyVn) q = q.not("meaning_vn", "is", null);
+    if (onlyVn) q = q.not(vn, "is", null);
     const { data } = await q.range(offset, offset);
-    return (data?.[0] as Idiom) || null;
+    return data?.[0] ? norm(data[0] as object) : null;
   };
   return (await tryPick(true)) || (await tryPick(false));
 }

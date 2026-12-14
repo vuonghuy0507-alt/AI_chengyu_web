@@ -204,7 +204,7 @@ async function processBatch(): Promise<number> {
   const { data, error } = await supabase
     .from('idioms')
     .select('id, hanzi, meaning_cn')
-    .is('meaning_vn', null)
+    .is('meaning_vi', null)
     .is('char_breakdown', null)
     .limit(BATCH_SIZE);
 
@@ -237,7 +237,7 @@ async function processBatch(): Promise<number> {
     const { error: updateError } = await supabase
       .from('idioms')
       .update({
-        meaning_vn: item.meaning_vi,
+        meaning_vi: item.meaning_vi,
         example_hanzi: item.example_hanzi,
         example_vi: item.example_vi,
       })

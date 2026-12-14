@@ -31,7 +31,16 @@ function toRecord(item: any) {
     meaning_cn: item.explanation,
     origin: item.derivation === '无' ? null : item.derivation,
     example_hanzi: exampleHanzi,
-    // Không ghi các cột còn lại để upsert KHÔNG xóa dữ liệu tiếng Việt đã dịch
+    // Các cột còn lại để null (vì file gốc không có)
+    hsk_level: null,
+    meaning_vi: null,
+    char_breakdown: null,
+    story_cn: null,
+    story_vi: null,
+    example_vi: null,
+    synonyms: null,
+    antonyms: null,
+    confusables: null,
   };
 }
 

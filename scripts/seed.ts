@@ -36,11 +36,11 @@ const COLUMN_MAP = {
   pinyin: 'pinyin',
   hsk_level: 'hsk_level',
   meaning_cn: 'meaning_cn',
-  meaning_vi: 'meaning_vn', // cột CSV meaning_vi -> cột DB meaning_vn
+  meaning_vi: 'meaning_vi',
   char_breakdown: 'char_breakdown',
   origin: 'origin',
   story_cn: 'story_cn',
-  story_vi: 'story_vn', // cột CSV story_vi -> cột DB story_vn
+  story_vi: 'story_vi',
   example_hanzi: 'example_hanzi',
   example_vi: 'example_vi',
   synonyms: 'synonyms',

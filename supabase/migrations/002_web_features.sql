@@ -15,7 +15,15 @@ end $$;
 create extension if not exists pg_trgm;
 create index if not exists idioms_hanzi_trgm  on public.idioms using gin (hanzi gin_trgm_ops);
 create index if not exists idioms_pinyin_trgm on public.idioms using gin (pinyin gin_trgm_ops);
-create index if not exists idioms_meaning_vn_trgm on public.idioms using gin (meaning_vn gin_trgm_ops);
+-- cột nghĩa tiếng Việt có thể tên meaning_vi hoặc meaning_vn: tạo chỉ mục cho cột đang có
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='idioms' and column_name='meaning_vi') then
+    execute 'create index if not exists idioms_meaning_vi_trgm on public.idioms using gin (meaning_vi gin_trgm_ops)';
+  end if;
+  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='idioms' and column_name='meaning_vn') then
+    execute 'create index if not exists idioms_meaning_vn_trgm on public.idioms using gin (meaning_vn gin_trgm_ops)';
+  end if;
+end $$;
 
 -- 2) Bảng saved_idioms (Flashcard) — chỉ tạo nếu chưa có
 create table if not exists public.saved_idioms (
