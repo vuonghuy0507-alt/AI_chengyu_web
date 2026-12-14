@@ -1,407 +1,130 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Image from "next/image";
-import { Playfair_Display } from "next/font/google";
-import { motion, useReducedMotion } from "framer-motion";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import type { User } from "@supabase/supabase-js";
-import SearchBar from "@/components/SearchBar";
+import { useEffect, useState } from "react";
+import { useLang, type DictKey } from "@/lib/i18n";
+import { lsGet, lsSet, todayKey } from "@/lib/client";
+import { useApp } from "@/components/AppProvider";
+import DailyCatch, { DailyCard, type DailyData } from "@/components/DailyCatch";
+import { Bubbles, Dolphin, Fish, OctoMascot, Shell, Starfish, WaveStrip } from "@/components/Decor";
 
-const playfair = Playfair_Display({
-  subsets: ["latin", "vietnamese"],
-  weight: ["700", "900"],
-  display: "swap",
-});
+interface DailyStore {
+  date: string;
+  data: DailyData | null;
+}
 
-type Phase = "idle" | "wave" | "sailing" | "learn";
-
-const css = `
-  @keyframes wave-x {
-    from { transform: translateX(0); }
-    to   { transform: translateX(-50%); }
-  }
-  @keyframes bubble-rise {
-    0%   { transform: translateY(0) translateX(0) scale(0.6); opacity: 0; }
-    15%  { opacity: 0.7; }
-    50%  { transform: translateY(-25vh) translateX(10px) scale(1); }
-    100% { transform: translateY(-52vh) translateX(-8px) scale(1.1); opacity: 0; }
-  }
-  @keyframes sun-pulse {
-    0%, 100% { transform: scale(1);    opacity: 0.55; }
-    50%      { transform: scale(1.25); opacity: 0.85; }
-  }
-  @keyframes big-wave-sweep {
-    from { transform: translateX(-220vw); }
-    to   { transform: translateX(100vw); }
-  }
-  @keyframes fade-up {
-    from { opacity: 0; transform: translateY(24px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  .animate-wave     { animation: wave-x linear infinite; }
-  .animate-bubble   { animation: bubble-rise ease-in infinite; }
-  .animate-sun      { animation: sun-pulse 5s ease-in-out infinite; }
-  .animate-big-wave { animation: big-wave-sweep 3s cubic-bezier(0.45, 0.05, 0.55, 0.95) both; }
-  .animate-fade-up  { animation: fade-up 0.9s ease-out both; }
-
-  @media (prefers-reduced-motion: reduce) {
-    .animate-wave, .animate-bubble, .animate-sun { animation: none; }
-    .animate-big-wave { animation-duration: 0.6s; }
-  }
-`;
-
-const bubbles = [
-  { left: "6%", size: 10, duration: 9, delay: 0 },
-  { left: "14%", size: 16, duration: 12, delay: 3 },
-  { left: "22%", size: 8, duration: 8, delay: 6 },
-  { left: "31%", size: 14, duration: 11, delay: 1 },
-  { left: "40%", size: 9, duration: 10, delay: 5 },
-  { left: "48%", size: 18, duration: 13, delay: 2 },
-  { left: "57%", size: 11, duration: 9, delay: 7 },
-  { left: "65%", size: 15, duration: 12, delay: 4 },
-  { left: "73%", size: 8, duration: 8, delay: 8 },
-  { left: "81%", size: 13, duration: 11, delay: 0.5 },
-  { left: "88%", size: 17, duration: 14, delay: 6 },
-  { left: "94%", size: 10, duration: 10, delay: 3 },
+const FEATURES: { key: DictKey; href: string; icon: React.ReactNode; title: DictKey }[] = [
+  { key: "home.f.dict", href: "/dictionary", title: "nav.dict", icon: <Shell className="h-12 w-12" /> },
+  { key: "home.f.flash", href: "/flashcards", title: "nav.flash", icon: <Dolphin className="h-12 w-16" /> },
+  { key: "home.f.ex", href: "/exercises", title: "nav.exercise", icon: <Starfish className="h-12 w-12" /> },
+  { key: "home.f.chat", href: "#chat", title: "chat.title", icon: <OctoMascot className="h-12 w-12" /> },
 ];
 
-const wavePath =
-  "M0 60 Q180 0 360 60 T720 60 T1080 60 T1440 60 T1800 60 T2160 60 T2520 60 T2880 60 V140 H0 Z";
-
-function Wave({
-  className,
-  duration,
-  reverse = false,
-}: {
-  className: string;
-  duration: number;
-  reverse?: boolean;
-}) {
-  return (
-    <svg
-      viewBox="0 0 2880 140"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      className={`animate-wave absolute left-0 h-16 w-[200%] sm:h-20 ${className}`}
-      style={{
-        animationDuration: `${duration}s`,
-        animationDirection: reverse ? "reverse" : "normal",
-      }}
-    >
-      <path d={wavePath} />
-    </svg>
-  );
-}
-
-const bigWaveBody =
-  "M0 0 H820 C900 0 960 80 930 170 C905 240 965 265 940 340 C915 410 985 450 950 530 C935 570 960 600 1000 600 H0 Z";
-const bigWaveFront =
-  "M820 0 C900 0 960 80 930 170 C905 240 965 265 940 340 C915 410 985 450 950 530 C935 570 960 600 1000 600";
-
-function BigWave({
-  fill,
-  delay,
-  foam = false,
-  onEnd,
-}: {
-  fill: string;
-  delay: number;
-  foam?: boolean;
-  onEnd?: () => void;
-}) {
-  return (
-    <svg
-      viewBox="0 0 1000 600"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      className="animate-big-wave absolute left-0 top-0 h-full w-[220vw]"
-      style={{ animationDelay: `${delay}s` }}
-      onAnimationEnd={onEnd}
-    >
-      <path d={bigWaveBody} className={fill} />
-      {foam && (
-        <>
-          <path
-            d={bigWaveFront}
-            fill="none"
-            stroke="white"
-            strokeWidth="22"
-            strokeLinecap="round"
-            strokeDasharray="1 26"
-            vectorEffect="non-scaling-stroke"
-            opacity="0.95"
-          />
-          <path
-            d={bigWaveFront}
-            fill="none"
-            stroke="white"
-            strokeWidth="8"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-            opacity="0.85"
-          />
-        </>
-      )}
-    </svg>
-  );
-}
-
 export default function Home() {
-  const router = useRouter();
-  const [phase, setPhase] = useState<Phase>("idle");
-  const reduceMotion = useReducedMotion();
+  const { t } = useLang();
+  const { user, userLoaded, navigate, openChat } = useApp();
+  const [showGame, setShowGame] = useState(false);
+  const [daily, setDaily] = useState<DailyData | null>(null);
+  const [q, setQ] = useState("");
+  const storeKey = user ? `chengyu:daily:${user.id}` : null;
 
-  const [user, setUser] = useState<User | null>(null);
-  const supabase = createClient();
-
+  // Giai đoạn 0: kiểm tra last_play_date — chỉ hiện trò chơi 1 lần mỗi ngày
   useEffect(() => {
-    const getUser = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      setUser(user);
-    };
-    getUser();
+    if (!userLoaded || !storeKey) return;
+    const s = lsGet<DailyStore | null>(storeKey, null);
+    if (s?.date === todayKey()) {
+      setDaily(s.data);
+      setShowGame(false);
+    } else setShowGame(true);
+  }, [userLoaded, storeKey]);
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-
-    return () => subscription.unsubscribe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Chỉ chạy 1 lần khi mount
-
-  const handleStart = () => {
-    if (phase === "idle") setPhase("wave");
+  const finishGame = (d: DailyData | null) => {
+    if (storeKey) {
+      const prev = lsGet<DailyStore | null>(storeKey, null);
+      const data = d || (prev?.date === todayKey() ? prev.data : null);
+      lsSet(storeKey, { date: todayKey(), data });
+      setDaily(data);
+    }
+    setShowGame(false);
   };
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-sky-200">
-      <style dangerouslySetInnerHTML={{ __html: css }} />
+    <div className="relative">
+      {showGame && <DailyCatch onDone={finishGame} />}
 
-      {/* ======================= THANH MENU TÀI KHOẢN ======================= */}
-      <div className="absolute top-4 right-4 z-50 flex gap-3 items-center">
-        {user ? (
-          <>
-            <span className="px-4 py-2 bg-white/20 backdrop-blur-md rounded-full text-white font-semibold shadow-lg border border-white/30">
-              Chào, {user.email?.split("@")[0]}!
-            </span>
-            <button
-              onClick={async () => {
-                await supabase.auth.signOut();
-                window.location.reload();
-              }}
-              className="px-5 py-2.5 bg-red-500/80 hover:bg-red-600 rounded-full text-white font-semibold transition shadow-lg"
-            >
-              Đăng xuất
+      {/* HERO */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-sea-500 via-sea-600 to-sea-800 pb-24 pt-14 text-white">
+        <Bubbles count={16} />
+        <Fish className="animate-float absolute left-[6%] top-[60%] hidden h-10 w-16 sm:block" />
+        <Fish className="animate-float absolute right-[8%] top-[30%] hidden h-8 w-12 sm:block" body="#80deea" fin="#e1f5fe" />
+        <div className="relative mx-auto max-w-4xl px-4 text-center">
+          <p className="font-han text-2xl font-black tracking-wider text-amber-200 drop-shadow sm:text-3xl">
+            “成”风破浪，“语”你前行
+          </p>
+          <h1 className="mt-3 font-display text-4xl font-black sm:text-6xl" style={{ textShadow: "0 6px 24px rgba(1,87,155,.5)" }}>
+            {t("home.hero")}
+          </h1>
+          <p className="mx-auto mt-3 max-w-xl text-white/90">{t("home.heroSub")}</p>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              navigate(`/dictionary${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`);
+            }}
+            className="mx-auto mt-8 flex max-w-2xl items-center gap-2 rounded-full bg-white p-2 pl-5 shadow-2xl ring-4 ring-sea-200/60"
+          >
+            <Starfish className="h-7 w-7 shrink-0" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t("search.ph")}
+              className="min-w-0 flex-1 bg-transparent py-2 text-sea-900 outline-none placeholder:text-sea-700/50"
+            />
+            <button className="wave-hover shrink-0 rounded-full bg-gradient-to-r from-coral to-coral-dark px-5 py-3 text-sm font-bold text-white shadow sm:px-7">
+              {t("home.search")}
             </button>
-          </>
-        ) : (
-          <>
-            <Link
-              href="/login"
-              className="px-5 py-2.5 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-full text-white font-semibold transition shadow-lg border border-white/30"
-            >
-              Đăng nhập
-            </Link>
-            <Link
-              href="/signup"
-              className="px-5 py-2.5 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 rounded-full text-white font-semibold transition shadow-lg"
-            >
-              Đăng ký
-            </Link>
-          </>
-        )}
-      </div>
-
-      {/* ============================ BẦU TRỜI ============================ */}
-      <section
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-[42%] overflow-hidden bg-gradient-to-b from-sky-400 via-sky-300 to-sky-200"
-      >
-        <motion.div
-          className="absolute inset-y-0 -inset-x-[6%]"
-          animate={reduceMotion ? undefined : { x: ["-4%", "4%"] }}
-          transition={{
-            duration: 40,
-            repeat: Infinity,
-            repeatType: "reverse",
-            ease: "easeInOut",
-          }}
-        >
-          <Image
-            src="/clouds.png"
-            alt=""
-            fill
-            sizes="112vw"
-            className="object-cover object-top"
-            priority
-          />
-        </motion.div>
-
-        <div className="absolute right-[7%] top-[9%]">
-          <div className="animate-sun absolute -inset-8 rounded-full bg-yellow-200/70 blur-2xl" />
-          <div className="relative h-16 w-16 rounded-full bg-gradient-to-br from-yellow-200 to-amber-400 shadow-[0_0_40px_10px_rgba(253,224,71,0.6)] sm:h-20 sm:w-20" />
+          </form>
         </div>
+        <WaveStrip className="bottom-0" fill="#e0f7fa" height={50} duration={14} />
       </section>
 
-      {/* ============================ MẶT NƯỚC ============================ */}
-      <section className="absolute inset-x-0 bottom-0 h-[60%] bg-gradient-to-b from-blue-400 to-blue-800">
-        <div className="pointer-events-none absolute inset-x-0 -top-10 h-20 overflow-hidden sm:-top-12">
-          <Wave className="top-0 fill-blue-300/60" duration={22} reverse />
-          <Wave className="top-3 fill-blue-400" duration={14} />
-        </div>
-
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-white/20 to-transparent" />
-
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          {bubbles.map((b, i) => (
-            <span
-              key={i}
-              className="animate-bubble absolute bottom-0 rounded-full border border-white/60 bg-white/25 shadow-inner"
-              style={{
-                left: b.left,
-                width: b.size,
-                height: b.size,
-                animationDuration: `${b.duration}s`,
-                animationDelay: `${b.delay}s`,
-              }}
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* ============================ CON THUYỀN ============================ */}
-      {phase !== "learn" && (
-        <div className="pointer-events-none absolute inset-x-0 top-[42%] z-10 -translate-y-[72%]">
-          <motion.div
-            className="flex justify-center"
-            animate={{ x: phase === "sailing" ? "calc(60vw + 400px)" : 0 }}
-            transition={{ duration: 5, ease: "easeIn" }}
-            onAnimationComplete={() => {
-              if (phase === "sailing") setPhase("learn");
-            }}
-          >
-            <motion.div
-              style={{ originY: 0.85 }}
-              animate={
-                reduceMotion
-                  ? undefined
-                  : { y: [0, 12, 0], rotate: [-2, 2, -2] }
-              }
-              transition={{
-                duration: 4,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
-            >
-              <Image
-                src="/boat.png"
-                alt="Thuyền gỗ của người câu cá"
-                width={800}
-                height={600}
-                priority
-                className="h-auto w-[300px] select-none drop-shadow-xl sm:w-[400px] md:w-[460px]"
-              />
-            </motion.div>
-          </motion.div>
-        </div>
-      )}
-
-      <div className="pointer-events-none absolute inset-x-0 top-[42%] z-20 h-16 -translate-y-2 overflow-hidden sm:h-20">
-        <Wave className="top-0 fill-blue-400/90" duration={10} reverse />
-      </div>
-
-      {/* ===================== TIÊU ĐỀ + NÚT (giai đoạn đầu) ===================== */}
-      {(phase === "idle" || phase === "wave") && (
-        <>
-          <header
-            className={`absolute inset-x-0 top-[7%] z-30 px-4 text-center transition-all duration-700 ${
-              phase === "idle" ? "opacity-100" : "-translate-y-6 opacity-0"
-            }`}
-          >
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.35em] text-white/90 drop-shadow sm:text-sm">
-              Trò chơi trí tuệ dân gian
-            </p>
-            <h1
-              className={`${playfair.className} text-5xl font-black leading-tight text-white sm:text-6xl md:text-7xl`}
-              style={{
-                textShadow:
-                  "0 4px 0 rgba(30,64,175,0.35), 0 10px 24px rgba(7,89,133,0.5)",
-              }}
-            >
-              Câu Cá <span className="text-amber-300">Thành Ngữ</span>
-            </h1>
-            <div className="mx-auto mt-4 h-1 w-24 rounded-full bg-gradient-to-r from-transparent via-amber-300 to-transparent" />
-          </header>
-
-          <div
-            className={`absolute inset-x-0 bottom-[10%] z-30 flex justify-center px-4 transition-all duration-500 ${
-              phase === "idle" ? "opacity-100" : "translate-y-6 opacity-0"
-            }`}
-          >
-            <button
-              type="button"
-              onClick={handleStart}
-              disabled={phase !== "idle"}
-              className="rounded-full border-2 border-amber-200/80 bg-gradient-to-b from-amber-300 to-orange-500 px-10 py-4 text-xl font-bold text-white shadow-[0_8px_0_0_rgba(194,65,12,0.9),0_16px_30px_rgba(0,0,0,0.35)] transition duration-200 ease-out hover:scale-110 hover:brightness-110 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/70 active:translate-y-1 active:scale-100 active:shadow-[0_3px_0_0_rgba(194,65,12,0.9),0_8px_16px_rgba(0,0,0,0.3)] disabled:cursor-default sm:px-14 sm:text-2xl"
-            >
-              ⛵ Bắt đầu hải trình
+      <div className="relative mx-auto -mt-10 max-w-6xl space-y-10 px-4 pb-24">
+        {/* Thông điệp hôm nay */}
+        <section className="glass relative rounded-[2rem] p-6 sm:p-8">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-xl font-black text-sea-800">
+              <span className="text-2xl">🎣</span> {t("home.today")}
+            </h2>
+            <button onClick={() => setShowGame(true)} className="rounded-full bg-sea-100 px-3 py-1.5 text-xs font-bold text-sea-700 hover:bg-sea-200">
+              {t("home.replay")}
             </button>
           </div>
-        </>
-      )}
-
-      {/* ============================ SÓNG LỚN ============================ */}
-      {phase === "wave" && (
-        <div
-          className="pointer-events-none fixed inset-0 z-40 overflow-hidden"
-          aria-hidden="true"
-        >
-          <BigWave fill="fill-sky-200" delay={0} foam />
-          <BigWave fill="fill-blue-500" delay={0.2} />
-          <BigWave
-            fill="fill-blue-800"
-            delay={0.4}
-            onEnd={() => setPhase("sailing")}
-          />
-        </div>
-      )}
-
-      {/* ============ DÒNG CHỮ + THANH TÌM KIẾM (sau khi thuyền đi khuất) ============ */}
-      {phase === "learn" && (
-        <section
-          aria-live="polite"
-          className="absolute inset-x-0 top-[22%] z-30 flex flex-col items-center gap-8 px-4 text-center"
-        >
-          <h2
-            className={`${playfair.className} animate-fade-up text-4xl font-black text-white sm:text-5xl md:text-6xl`}
-            style={{
-              textShadow:
-                "0 4px 0 rgba(30,64,175,0.35), 0 10px 24px rgba(7,89,133,0.5)",
-            }}
-          >
-            Bắt đầu <span className="text-amber-300">học thành ngữ</span>
-          </h2>
-
-          <div
-            className="animate-fade-up flex w-full justify-center"
-            style={{ animationDelay: "0.4s" }}
-          >
-            <SearchBar
-              onSearch={(query) =>
-                router.push(`/?q=${encodeURIComponent(query)}`)
-              }
-            />
-          </div>
+          {daily ? (
+            <DailyCard data={daily} compact />
+          ) : (
+            <div className="py-6 text-center text-sea-700">
+              <button onClick={() => setShowGame(true)} className="wave-hover rounded-full bg-gradient-to-r from-coral to-coral-dark px-6 py-3 font-bold text-white shadow-lg">
+                {t("fish.cast")}
+              </button>
+            </div>
+          )}
         </section>
-      )}
-    </main>
+
+        {/* Tính năng */}
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {FEATURES.map((f) => (
+            <button
+              key={f.key}
+              onClick={() => (f.href === "#chat" ? openChat() : navigate(f.href))}
+              className="water-card wave-hover group flex flex-col items-start gap-3 rounded-3xl p-5 text-left"
+            >
+              <div className="grid h-16 w-16 place-items-center rounded-2xl bg-white shadow-inner">{f.icon}</div>
+              <p className="text-lg font-black text-sea-800">{t(f.title)}</p>
+              <p className="text-sm text-sea-700">{t(f.key)}</p>
+              <span className="mt-auto text-sm font-bold text-coral group-hover:translate-x-1">→</span>
+            </button>
+          ))}
+        </section>
+      </div>
+    </div>
   );
 }
