@@ -1,47 +1,60 @@
-import { createServerClient } from '@supabase/ssr'
-import { NextResponse, type NextRequest } from 'next/server'
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+
+// Các trang không cần đăng nhập
+const PUBLIC_PATHS = ["/login", "/signup", "/auth"];
 
 export async function proxy(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request,
-  })
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // Chế độ demo (chưa cấu hình Supabase): cho qua hết
+  if (!url || !key) return NextResponse.next({ request });
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll()
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({
-            request,
-          })
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          )
-        },
+  let response = NextResponse.next({ request });
+  const supabase = createServerClient(url, key, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
       },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        response = NextResponse.next({ request });
+        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+      },
+    },
+  });
+
+  // Làm mới session + lấy user
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const path = request.nextUrl.pathname;
+  const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + "/"));
+
+  if (!user && !isPublic) {
+    // API: trả 401; trang: chuyển về /login (bắt buộc đăng nhập)
+    if (path.startsWith("/api/")) {
+      return NextResponse.json({ error: "Bạn cần đăng nhập" }, { status: 401 });
     }
-  )
+    const login = request.nextUrl.clone();
+    login.pathname = "/login";
+    login.search = path !== "/" ? `?next=${encodeURIComponent(path + request.nextUrl.search)}` : "";
+    return NextResponse.redirect(login);
+  }
 
-  // Lệnh này giúp làm mới session nếu nó đã hết hạn
-  await supabase.auth.getUser()
+  if (user && (path === "/login" || path === "/signup")) {
+    const home = request.nextUrl.clone();
+    home.pathname = "/";
+    home.search = "";
+    return NextResponse.redirect(home);
+  }
 
-  return supabaseResponse
+  return response;
 }
 
 export const config = {
   matcher: [
-    /*
-     * Khớp với tất cả các đường dẫn request ngoại trừ:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * Cảm thấy tự do sửa đổi nếu bạn cần.
-     */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    "/((?!_next/static|_next/image|favicon.ico|api/strokes|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
   ],
-}
+};
