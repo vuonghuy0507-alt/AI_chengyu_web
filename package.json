@@ -13,6 +13,7 @@
     "@ai-sdk/react": "^4.0.199",
     "@google/genai": "^3.9.0",
     "@google/generative-ai": "^0.24.1",
+    "@leonsilicon/hsk3.0": "^0.0.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "ai": "^7.1.4",

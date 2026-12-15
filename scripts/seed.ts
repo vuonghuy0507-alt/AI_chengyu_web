@@ -1,13 +1,14 @@
 import 'dotenv/config'; // Tự động nạp biến môi trường (mặc định đọc file .env)
 import { config } from 'dotenv';
 import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { resolve, relative } from 'node:path';
 import { parse } from 'csv-parse/sync';
 import { createClient } from '@supabase/supabase-js';
 
 /**
  * scripts/seed.ts
- * Đọc data/idioms.csv (14 cột) và upsert vào bảng public.idioms trên Supabase.
+ * Đọc 2 file CSV (14 cột): data/idioms.csv và data/extra_idioms.csv,
+ * gộp dữ liệu, loại trùng theo hanzi rồi upsert vào bảng public.idioms trên Supabase.
  *
  * Cài đặt:
  *   npm install @supabase/supabase-js csv-parse dotenv
@@ -27,7 +28,14 @@ config({ path: resolve(process.cwd(), '.env.local') });
 const TABLE = 'idioms';
 const CONFLICT_COLUMN = 'hanzi'; // Cột dùng để nhận biết bản ghi đã tồn tại (UNIQUE)
 const BATCH_SIZE = 100; // Số dòng mỗi lần upsert
-const CSV_PATH = resolve(process.cwd(), 'data/idioms.csv');
+
+// Danh sách file CSV cần đọc, theo thứ tự ƯU TIÊN GIẢM DẦN.
+// Nếu cùng một hanzi xuất hiện ở nhiều file, bản ở file đứng trước sẽ được giữ lại
+// (nhờ vậy 50 câu VIP trong idioms.csv không bao giờ bị file mới ghi đè).
+const CSV_FILES = [
+  resolve(process.cwd(), 'data/idioms.csv'), // 50 câu VIP cũ
+  resolve(process.cwd(), 'data/extra_idioms.csv'), // 53 câu mới
+];
 
 // Ánh xạ: tên cột trong CSV -> tên cột trong bảng Supabase.
 // Thứ tự khai báo ở đây khớp đúng thứ tự 14 cột trong file CSV.
@@ -86,15 +94,17 @@ const supabase = createClient(supabaseUrl, serviceRoleKey, {
 });
 
 // ---------------------------------------------------------------------
-// 3. ĐỌC VÀ KIỂM TRA FILE CSV
+// 3. ĐỌC VÀ KIỂM TRA TỪNG FILE CSV
 // ---------------------------------------------------------------------
 
-function readCsv(): Record<string, string>[] {
-  if (!existsSync(CSV_PATH)) {
-    throw new Error(`Không tìm thấy file CSV tại: ${CSV_PATH}`);
+function readCsv(csvPath: string): Record<string, string>[] {
+  const label = relative(process.cwd(), csvPath);
+
+  if (!existsSync(csvPath)) {
+    throw new Error(`Không tìm thấy file CSV tại: ${csvPath}`);
   }
 
-  const raw = readFileSync(CSV_PATH, 'utf8');
+  const raw = readFileSync(csvPath, 'utf8');
 
   const records = parse(raw, {
     columns: true, // Dòng đầu tiên là tiêu đề
@@ -104,7 +114,7 @@ function readCsv(): Record<string, string>[] {
   }) as Record<string, string>[];
 
   if (records.length === 0) {
-    throw new Error('File CSV không có dòng dữ liệu nào.');
+    throw new Error(`File ${label} không có dòng dữ liệu nào.`);
   }
 
   // Kiểm tra hàng tiêu đề có đủ 14 cột không.
@@ -112,7 +122,7 @@ function readCsv(): Record<string, string>[] {
   const missingColumns = CSV_COLUMNS.filter((c) => !header.includes(c));
   if (missingColumns.length > 0) {
     throw new Error(
-      `CSV thiếu cột: ${missingColumns.join(', ')}.\n` +
+      `File ${label} thiếu cột: ${missingColumns.join(', ')}.\n` +
         `Tiêu đề hiện có: ${header.join(', ')}`
     );
   }
@@ -122,7 +132,7 @@ function readCsv(): Record<string, string>[] {
     header.length === CSV_COLUMNS.length && CSV_COLUMNS.every((c, i) => header[i] === c);
   if (!sameOrder) {
     console.warn(
-      '⚠️  Thứ tự hoặc số lượng cột trong CSV khác với thứ tự mong đợi.\n' +
+      `⚠️  [${label}] Thứ tự hoặc số lượng cột khác với thứ tự mong đợi.\n` +
         `   Mong đợi: ${CSV_COLUMNS.join(', ')}\n` +
         `   Thực tế : ${header.join(', ')}`
     );
@@ -135,7 +145,7 @@ function readCsv(): Record<string, string>[] {
 // 4. CHUẨN HÓA TỪNG DÒNG VÀ KIỂM TRA CỘT BẮT BUỘC
 // ---------------------------------------------------------------------
 
-function toRow(record: Record<string, string>, index: number): IdiomRow {
+function toRow(record: Record<string, string>, index: number, label: string): IdiomRow {
   const row = {} as IdiomRow;
 
   for (const csvCol of CSV_COLUMNS) {
@@ -146,7 +156,9 @@ function toRow(record: Record<string, string>, index: number): IdiomRow {
   // Kiểm tra các cột bắt buộc (index + 1 = số thứ tự dòng dữ liệu, không tính tiêu đề).
   for (const csvCol of REQUIRED_COLUMNS) {
     if (!row[COLUMN_MAP[csvCol]]) {
-      throw new Error(`Dòng dữ liệu thứ ${index + 1}: cột "${csvCol}" không được để trống.`);
+      throw new Error(
+        `[${label}] Dòng dữ liệu thứ ${index + 1}: cột "${csvCol}" không được để trống.`
+      );
     }
   }
 
@@ -154,34 +166,59 @@ function toRow(record: Record<string, string>, index: number): IdiomRow {
 }
 
 // ---------------------------------------------------------------------
-// 5. CHẠY CHÍNH: ĐỌC -> LOẠI TRÙNG -> UPSERT THEO LÔ
+// 5. CHẠY CHÍNH: ĐỌC 2 FILE -> GỘP & LOẠI TRÙNG -> UPSERT THEO LÔ
 // ---------------------------------------------------------------------
 
 async function main() {
-  // Bước 1: đọc CSV
-  const records = readCsv();
-  console.log(`📄 Đã đọc ${records.length} dòng từ ${CSV_PATH}`);
-
-  // Bước 2: chuẩn hóa và loại trùng.
-  // Nếu một lô có 2 dòng cùng khóa, Postgres sẽ báo lỗi khi upsert,
-  // nên ta gom theo hanzi: dòng sau ghi đè dòng trước (giữ dòng cuối cùng).
+  // Bước 1 + 2: đọc từng file, chuẩn hóa và gộp vào một Map theo hanzi.
+  // Quy tắc loại trùng:
+  //  - Trùng trong cùng một file : giữ dòng cuối cùng (giống hành vi cũ).
+  //  - Trùng giữa các file       : giữ bản ở file đứng trước (file ưu tiên cao hơn).
   const unique = new Map<string, IdiomRow>();
-  records.forEach((record, index) => {
-    const row = toRow(record, index);
-    const key = row[CONFLICT_COLUMN] as string;
+  const sourceOf = new Map<string, string>(); // hanzi -> file đã đưa dòng đó vào
+  let totalRead = 0;
+  let duplicatesInFile = 0;
+  let duplicatesAcrossFiles = 0;
 
-    if (unique.has(key)) {
-      console.warn(
-        `⚠️  Thành ngữ "${key}" bị trùng trong CSV (dòng dữ liệu thứ ${index + 1}). Giữ lại dòng cuối cùng.`
-      );
-    }
-    unique.set(key, row);
-  });
+  for (const csvPath of CSV_FILES) {
+    const label = relative(process.cwd(), csvPath);
+    const records = readCsv(csvPath);
+    totalRead += records.length;
+    console.log(`📄 Đã đọc ${records.length} dòng từ ${label}`);
+
+    records.forEach((record, index) => {
+      const row = toRow(record, index, label);
+      const key = row[CONFLICT_COLUMN] as string;
+      const existingSource = sourceOf.get(key);
+
+      if (existingSource !== undefined && existingSource !== label) {
+        // Đã có từ file ưu tiên cao hơn -> bỏ qua dòng này.
+        duplicatesAcrossFiles++;
+        console.warn(
+          `⚠️  "${key}" ở ${label} (dòng ${index + 1}) đã có trong ${existingSource}. Giữ bản của ${existingSource}.`
+        );
+        return;
+      }
+
+      if (existingSource === label) {
+        duplicatesInFile++;
+        console.warn(
+          `⚠️  "${key}" bị trùng trong ${label} (dòng dữ liệu thứ ${index + 1}). Giữ lại dòng cuối cùng.`
+        );
+      }
+
+      unique.set(key, row);
+      sourceOf.set(key, label);
+    });
+  }
 
   const rows = [...unique.values()];
-  const duplicates = records.length - rows.length;
+  const duplicates = duplicatesInFile + duplicatesAcrossFiles;
   if (duplicates > 0) {
-    console.warn(`⚠️  Đã loại ${duplicates} dòng trùng lặp.`);
+    console.warn(
+      `⚠️  Đã loại ${duplicates} dòng trùng lặp ` +
+        `(${duplicatesInFile} trong cùng file, ${duplicatesAcrossFiles} giữa các file).`
+    );
   }
 
   // Bước 3: upsert theo từng lô 100 dòng
@@ -211,7 +248,8 @@ async function main() {
 
   // Bước 4: tổng kết
   console.log('------------------------------------');
-  console.log(`Số dòng đã đọc từ CSV      : ${records.length}`);
+  console.log(`Số file CSV đã đọc         : ${CSV_FILES.length}`);
+  console.log(`Số dòng đã đọc (tổng)      : ${totalRead}`);
   console.log(`Số dòng sau khi loại trùng : ${rows.length}`);
   console.log(`Số dòng upsert thành công  : ${upserted}`);
 }
