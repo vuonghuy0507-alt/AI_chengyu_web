@@ -10,6 +10,7 @@ import { Bubbles, Logo, WaveStrip } from "./Decor";
 const LINKS: { href: string; key: DictKey; icon: string }[] = [
   { href: "/", key: "nav.home", icon: "🏝️" },
   { href: "/dictionary", key: "nav.dict", icon: "🐚" },
+  { href: "/polish", key: "nav.polish", icon: "🪸" },
   { href: "/exercises", key: "nav.exercise", icon: "⭐" },
   { href: "/flashcards", key: "nav.flash", icon: "🐬" },
 ];
@@ -34,7 +35,7 @@ export default function Navbar() {
     <header className="sticky top-0 z-50">
       <div className="relative bg-gradient-to-r from-sea-600 via-sea-500 to-cyan-400 shadow-lg">
         <Bubbles count={8} className="opacity-70" />
-        <nav className="relative mx-auto flex max-w-7xl items-center gap-3 px-3 py-2.5 sm:px-5">
+        <nav className="relative mx-auto flex max-w-7xl items-center gap-2 px-2 py-2.5 sm:gap-3 sm:px-5">
           <button onClick={() => navigate("/")} className="shrink-0" aria-label="成语之洋">
             <Logo />
           </button>
@@ -45,14 +46,14 @@ export default function Navbar() {
                 <button
                   onClick={() => navigate(l.href)}
                   aria-current={isActive(l.href) ? "page" : undefined}
-                  className={`wave-hover flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold transition ${
+                  className={`wave-hover flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-semibold transition sm:px-3 ${
                     isActive(l.href)
                       ? "bg-coral text-white shadow-[0_4px_14px_rgba(255,112,67,.55)]"
                       : "text-white hover:bg-white/20"
                   }`}
                 >
-                  <span aria-hidden>{l.icon}</span>
-                  <span className="hidden md:inline">{t(l.key)}</span>
+                  <span aria-hidden title={t(l.key)}>{l.icon}</span>
+                  <span className="hidden xl:inline">{t(l.key)}</span>
                 </button>
               </li>
             ))}

@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLang } from "@/lib/i18n";
 import { api, copyText, downloadText } from "@/lib/client";
-import { BLANK, type DragQ, type ExerciseSet, type FillQ, type TfQ } from "@/lib/exercise";
+import { BLANK, normAnswer, type DescQ, type DragQ, type ExerciseSet, type FillQ, type TfQ } from "@/lib/exercise";
 import type { IdiomLite } from "@/lib/types";
 import { useApp } from "@/components/AppProvider";
 import { Bubbles, Dolphin, OctoMascot, Starfish } from "@/components/Decor";
@@ -51,9 +51,7 @@ function FillItem({ q, n, value, checked, onChange, onCheck }: { q: FillQ; n: nu
             );
           })}
         </div>
-        <span className="text-sm text-sea-600">{q.pinyin}</span>
       </div>
-      <p className="mt-2 text-sm text-sea-800/80">💡 {q.meaning_vn}</p>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {q.options.map((o, k) => (
           <button key={k} disabled={checked} onClick={() => put(o)} className="font-han h-10 min-w-10 rounded-xl bg-sea-100 px-2 text-lg font-bold text-sea-800 transition hover:bg-sea-200 disabled:opacity-50">
@@ -65,11 +63,93 @@ function FillItem({ q, n, value, checked, onChange, onCheck }: { q: FillQ; n: nu
           {t("ex.check")}
         </button>
       </div>
-      {checked && (
-        <p className={`animate-pop mt-2 text-sm font-semibold ${ok ? "text-emerald-600" : "text-red-600"}`}>
-          {ok ? `✅ ${t("ex.correct")}` : `❌ ${t("ex.wrong")} — ${t("ex.answer")}: `}
-          {!ok && <span className="font-han text-base">{q.hanzi}</span>}
+      {checked && <AnswerCard ok={ok} hanzi={q.hanzi} pinyin={q.pinyin} meaning={q.meaning_vn} />}
+    </div>
+  );
+}
+
+/** Khối đáp án 3 dòng: thành ngữ · pinyin · nghĩa (hiện dù đúng hay sai) */
+function AnswerCard({ ok, hanzi, pinyin, meaning, extra }: { ok: boolean; hanzi: string; pinyin: string; meaning: string; extra?: React.ReactNode }) {
+  const { t } = useLang();
+  return (
+    <div className={`animate-pop mt-3 rounded-2xl p-4 ring-2 ${ok ? "bg-emerald-50 ring-emerald-300" : "bg-red-50 ring-red-300"}`}>
+      <p className={`mb-2 font-black ${ok ? "text-emerald-600" : "text-red-600"}`}>{ok ? `✅ ${t("ex.correct")}` : `❌ ${t("ex.wrong")}`}</p>
+      <div className="space-y-0.5 rounded-xl bg-white/90 p-3">
+        <p className="font-han text-2xl font-black tracking-widest text-coral">{hanzi}</p>
+        <p className="font-semibold text-sea-700">{pinyin}</p>
+        <p className="text-sea-900">{meaning}</p>
+        {extra}
+      </div>
+    </div>
+  );
+}
+
+/* ============================ DẠNG 4: MIÊU TẢ -> GÕ THÀNH NGỮ ============================ */
+function DescItem({ q, n, state, onState }: { q: DescQ; n: number; state: { value: string; tries: number; done: "" | "ok" | "fail" }; onState: (s: { value: string; tries: number; done: "" | "ok" | "fail" }) => void }) {
+  const { t } = useLang();
+  const [showVi, setShowVi] = useState(false);
+  const { value, tries, done } = state;
+  const check = () => {
+    const v = normAnswer(value);
+    if (!v || done) return;
+    if (q.accepted.map(normAnswer).includes(v)) onState({ value, tries: tries + 1, done: "ok" });
+    else onState({ value, tries: tries + 1, done: "" });
+  };
+  const wrongNow = !done && tries > 0;
+  return (
+    <div className={`rounded-3xl bg-white/85 p-4 ring-2 ${done === "ok" ? "ring-emerald-300" : done === "fail" ? "ring-red-300" : wrongNow ? "ring-amber-300" : "ring-sea-100"}`}>
+      <div className="flex gap-2">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sea-600 text-xs font-bold text-white">{n}</span>
+        <div className="min-w-0 flex-1">
+          <p className="font-han text-lg leading-relaxed text-sea-900">📖 {q.desc_zh || q.desc_vi}</p>
+          {q.desc_zh && q.desc_vi && (
+            showVi ? (
+              <p className="mt-1 text-sm italic text-sea-700">🇻🇳 {q.desc_vi}</p>
+            ) : (
+              <button onClick={() => setShowVi(true)} className="mt-1 text-xs font-semibold text-sea-600 underline underline-offset-2">{t("ex.showVi")}</button>
+            )
+          )}
+        </div>
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); check(); }} className="mt-3 flex flex-wrap gap-2 pl-9">
+        <input
+          value={value}
+          disabled={!!done}
+          onChange={(e) => onState({ ...state, value: e.target.value })}
+          placeholder={t("ex.descPh")}
+          maxLength={12}
+          aria-label={t("ex.descPh")}
+          className="font-han min-w-0 flex-1 rounded-2xl border-2 border-dashed border-coral bg-white px-4 py-2.5 text-xl font-bold tracking-widest text-sea-900 outline-none focus:ring-4 focus:ring-coral/20 disabled:border-solid disabled:border-sea-200 sm:max-w-xs"
+        />
+        <button disabled={!!done || !value.trim()} className="rounded-full bg-sea-700 px-5 py-2 text-sm font-bold text-white disabled:opacity-40">{t("ex.check")}</button>
+        {wrongNow && (
+          <button type="button" onClick={() => onState({ ...state, done: "fail" })} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-red-600 ring-1 ring-red-200">
+            {t("ex.reveal")}
+          </button>
+        )}
+      </form>
+      {wrongNow && (
+        <p className="animate-shake ml-9 mt-2 text-sm font-semibold text-red-600">
+          ❌ {t("ex.wrong")} — {t("ex.needChars")} {[...q.hanzi].length} {t("ex.chars")} “{[...q.hanzi][0]}…”
         </p>
+      )}
+      {done && (
+        <div className="ml-9">
+          <AnswerCard
+            ok={done === "ok"}
+            hanzi={q.hanzi}
+            pinyin={q.pinyin}
+            meaning={q.meaning_vn}
+            extra={
+              q.example ? (
+                <p className="mt-2 border-t border-sea-100 pt-2 text-sm text-sea-800">
+                  <b>{t("ex.example")}:</b> <span className="font-han">{q.example}</span>
+                  {q.example_vi && <span className="block italic text-sea-700/80">→ {q.example_vi}</span>}
+                </p>
+              ) : null
+            }
+          />
+        </div>
       )}
     </div>
   );
@@ -208,6 +288,8 @@ function ExercisesInner() {
   const [dragAns, setDragAns] = useState<Record<string, string>>({});
   const [dragChecked, setDragChecked] = useState(false);
   const [tfAns, setTfAns] = useState<Record<string, boolean>>({});
+  type DescState = { value: string; tries: number; done: "" | "ok" | "fail" };
+  const [descSt, setDescSt] = useState<Record<string, DescState>>({});
 
   useEffect(() => {
     if (source !== "flash") return;
@@ -226,6 +308,7 @@ function ExercisesInner() {
     setDragAns({});
     setDragChecked(false);
     setTfAns({});
+    setDescSt({});
   };
 
   const generate = async () => {
@@ -243,12 +326,15 @@ function ExercisesInner() {
     }
   };
 
-  const total = set ? set.fill.length + set.drag.length + set.tf.length : 0;
+  const descList = set?.desc || [];
+  const total = set ? set.fill.length + set.drag.length + set.tf.length + descList.length : 0;
   const fillCorrect = set ? set.fill.filter((q) => fillChecked[q.id] && q.blanks.every((b, k) => (fillAns[q.id] || [])[k] === [...q.hanzi][b])).length : 0;
   const dragCorrect = set && dragChecked ? set.drag.filter((q) => dragAns[q.id] === q.hanzi).length : 0;
   const tfCorrect = set ? set.tf.filter((q) => tfAns[q.id] === q.correct).length : 0;
-  const answered = set ? Object.values(fillChecked).filter(Boolean).length + (dragChecked ? set.drag.length : 0) + Object.keys(tfAns).length : 0;
-  const correct = fillCorrect + dragCorrect + tfCorrect;
+  const descCorrect = descList.filter((q) => descSt[q.id]?.done === "ok").length;
+  const descAnswered = descList.filter((q) => descSt[q.id]?.done).length;
+  const answered = set ? Object.values(fillChecked).filter(Boolean).length + (dragChecked ? set.drag.length : 0) + Object.keys(tfAns).length + descAnswered : 0;
+  const correct = fillCorrect + dragCorrect + tfCorrect + descCorrect;
   const done = total > 0 && answered === total;
 
   const sheetText = (withAnswers: boolean) => {
@@ -257,8 +343,8 @@ function ExercisesInner() {
     L.push(t("ex.fill"));
     set.fill.forEach((q, k) => {
       const masked = [...q.hanzi].map((c, i) => (q.blanks.includes(i) ? "＿" : c)).join("");
-      L.push(`${k + 1}. ${masked}  (${q.pinyin}) — ${q.meaning_vn}`);
-      if (withAnswers) L.push(`   Đáp án: ${q.hanzi} | Bạn trả lời: ${(fillAns[q.id] || []).join("") || "—"}`);
+      L.push(`${k + 1}. ${masked}`);
+      if (withAnswers) L.push(`   Đáp án: ${q.hanzi} (${q.pinyin}) — ${q.meaning_vn} | Bạn trả lời: ${(fillAns[q.id] || []).join("") || "—"}`);
     });
     L.push("", t("ex.drag"), `Thẻ: ${set.drag.map((q) => q.hanzi).join(" / ")}`);
     set.drag.forEach((q, k) => {
@@ -270,6 +356,13 @@ function ExercisesInner() {
       L.push(`${k + 1}. ${q.sentence}  (TRUE / FALSE)`);
       if (withAnswers) L.push(`   Đáp án: ${q.correct ? "TRUE" : "FALSE"} | Bạn chọn: ${tfAns[q.id] === undefined ? "—" : tfAns[q.id] ? "TRUE" : "FALSE"} — ${q.explanation}`);
     });
+    if (descList.length) {
+      L.push("", t("ex.desc"));
+      descList.forEach((q, k) => {
+        L.push(`${k + 1}. ${q.desc_zh}${q.desc_vi ? ` (${q.desc_vi})` : ""}  → ＿＿＿＿`);
+        if (withAnswers) L.push(`   Đáp án: ${q.hanzi} (${q.pinyin}) — ${q.meaning_vn} | Bạn gõ: ${descSt[q.id]?.value || "—"}`);
+      });
+    }
     if (withAnswers) L.push("", `${t("ex.score")}: ${correct}/${total}`);
     return L.join("\n");
   };
@@ -437,6 +530,28 @@ function ExercisesInner() {
               ))}
             </div>
           </section>
+
+          {descList.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-xl font-black text-sea-800">⌨️ {t("ex.desc")}</h2>
+              <div className="space-y-3">
+                {descList.map((q, k) => (
+                  <DescItem
+                    key={q.id}
+                    q={q}
+                    n={k + 1}
+                    state={descSt[q.id] || { value: "", tries: 0, done: "" }}
+                    onState={(st) => {
+                      const prev = descSt[q.id];
+                      setDescSt((a) => ({ ...a, [q.id]: st }));
+                      if (st.done === "ok" && prev?.done !== "ok") toast(t("ex.correct"));
+                      else if (st.tries > (prev?.tries || 0) && !st.done) toast(t("ex.wrong"), "error");
+                    }}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>

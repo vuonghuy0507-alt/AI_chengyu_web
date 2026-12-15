@@ -8,7 +8,7 @@ import { HAN_RE, splitPinyin, syllableToNumbered } from "./pinyin";
 // Nguồn dữ liệu Hán Việt mở: hanviet-pinyin-words (MIT, dữ liệu ph0ngp/hanviet-pinyin-wordlist).
 // Dữ liệu chủ yếu theo chữ phồn thể nên đổi giản thể -> phồn thể bằng OpenCC trước khi tra.
 let s2t: ((s: string) => string) | null = null;
-function toTraditional(s: string) {
+export function toTraditional(s: string) {
   if (!s2t) s2t = OpenCC.Converter({ from: "cn", to: "tw" });
   return s2t(s);
 }

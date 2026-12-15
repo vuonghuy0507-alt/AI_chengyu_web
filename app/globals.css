@@ -130,3 +130,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-bubble, .animate-wave, .animate-bob, .animate-float, .animate-glow, .animate-cloud, .animate-sun { animation: none !important; }
 }
+
+/* Dòng chữ chạy (marquee) cho màn hình chờ ngư dân */
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee { animation: marquee 14s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .marquee { animation: none; } }

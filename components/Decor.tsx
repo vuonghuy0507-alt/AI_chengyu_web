@@ -141,7 +141,7 @@ export function Logo({ className = "" }: { className?: string }) {
       <div className="relative grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-white to-sea-100 shadow-md ring-2 ring-white/80">
         <Dolphin className="h-9 w-9 animate-float" />
       </div>
-      <div className="leading-tight">
+      <div className="hidden leading-tight sm:block">
         <div className="font-han text-xl font-black tracking-widest text-white drop-shadow">成语之洋</div>
         <div className="text-[10px] font-semibold uppercase tracking-[0.25em] text-white/85">Chengyu Ocean</div>
       </div>

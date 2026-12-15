@@ -148,6 +148,17 @@ export async function getIdiomsByHanzi(list: string[]): Promise<IdiomLite[]> {
   return normAll(data as object[]) as IdiomLite[];
 }
 
+/** Như getIdiomsByHanzi nhưng lấy đủ mọi cột (dùng cho Nâng tầm câu chữ) */
+export async function getIdiomsByHanziFull(list: string[]): Promise<Idiom[]> {
+  const uniq = [...new Set(list.map((s) => s.trim()).filter(Boolean))].slice(0, 80);
+  if (!uniq.length) return [];
+  if (IS_DEMO) return demoIdioms().filter((i) => uniq.includes(i.hanzi));
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("idioms").select("*").in("hanzi", uniq);
+  if (error) console.error("Lỗi lấy theo chữ Hán:", error.message);
+  return normAll(data as object[]);
+}
+
 /** Lấy 1 thành ngữ ngẫu nhiên, ưu tiên thành ngữ đã có nghĩa tiếng Việt */
 export async function randomIdiom(): Promise<Idiom | null> {
   if (IS_DEMO) {

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getIdiomsByIds } from "@/lib/data";
 import { geminiJSON, hasGemini } from "@/lib/gemini";
 import { errorJson, isResponse, requireUser } from "@/lib/api";
-import { BLANK, type DragQ, type ExerciseSet, type FillQ, type TfQ } from "@/lib/exercise";
+import { BLANK, type DescQ, type DragQ, type ExerciseSet, type FillQ, type TfQ } from "@/lib/exercise";
+import { toTraditional } from "@/lib/hanviet";
 import { splitPipe, type Idiom } from "@/lib/types";
 import { HAN_RE } from "@/lib/pinyin";
 
@@ -101,6 +102,32 @@ interface AiOut {
   fill?: { hanzi: string; blanks: number[]; distractors: string[] }[];
   drag?: { hanzi: string; sentence: string; vi: string }[];
   tf?: { hanzi: string; sentence: string; correct: boolean; explanation: string }[];
+  desc?: { hanzi: string; description_zh: string; description_vi: string }[];
+}
+
+/** Che thành ngữ (và từng chữ của nó nếu đứng liền) khỏi câu miêu tả để không lộ đáp án */
+function mask(text: string, hanzi: string) {
+  return text.split(hanzi).join("＿＿＿＿");
+}
+
+function makeDesc(i: Idiom, ai?: { description_zh?: string; description_vi?: string }): DescQ {
+  const ex = examplesOf(i)[0];
+  const zhAi = typeof ai?.description_zh === "string" && ai.description_zh.trim() && !ai.description_zh.includes(i.hanzi) ? ai.description_zh.trim() : "";
+  const viAi = typeof ai?.description_vi === "string" ? ai.description_vi.trim() : "";
+  const trad = toTraditional(i.hanzi);
+  return {
+    id: `desc-${i.id}`,
+    idiomId: String(i.id),
+    hanzi: i.hanzi,
+    accepted: [...new Set([i.hanzi, trad])],
+    pinyin: i.pinyin,
+    meaning_vn: i.meaning_vn || i.meaning_cn || "",
+    example: ex?.zh || "",
+    example_vi: ex?.vi || "",
+    desc_zh: zhAi || mask(i.meaning_cn || "", i.hanzi),
+    // nghĩa tiếng Việt thường mở đầu bằng nghĩa đen (lộ đáp án) -> chỉ lấy phần nghĩa bóng sau dấu ";"
+    desc_vi: viAi || (i.meaning_vn || "").split(/[;；]/).slice(1).join(";").trim() || i.meaning_vn || "",
+  };
 }
 
 export async function POST(req: Request) {
@@ -124,13 +151,14 @@ export async function POST(req: Request) {
         prompt: `Danh sách thành ngữ:
 ${list}
 
-Soạn bộ bài tập, MỖI thành ngữ đúng 1 câu cho MỖI dạng (giữ nguyên chữ Hán của thành ngữ trong trường "hanzi"):
+Soạn bộ bài tập, MỖI thành ngữ đúng 1 câu cho MỖI dạng (4 dạng) (giữ nguyên chữ Hán của thành ngữ trong trường "hanzi"):
 1) "fill" — Điền chữ Hán khuyết: "blanks" là vị trí (bắt đầu từ 0) của 1–2 chữ cần che (ưu tiên chữ quan trọng, dễ nhầm); "distractors" là 5 chữ Hán đơn gây nhiễu hợp lý (đồng âm/gần nghĩa/gần hình), KHÔNG trùng đáp án.
 2) "drag" — Kéo thả: một câu tiếng Trung ngữ cảnh rõ ràng, trong đó vị trí thành ngữ được thay bằng "${BLANK}"; "vi" là bản dịch tiếng Việt của câu hoàn chỉnh. Ngữ cảnh các câu phải đủ khác nhau để chỉ có 1 thành ngữ phù hợp.
 3) "tf" — Đúng/Sai: một câu tiếng Trung CÓ CHỨA nguyên văn thành ngữ. Khoảng một nửa số câu dùng ĐÚNG ngữ cảnh (correct=true), nửa còn lại dùng SAI (sai nghĩa, sai sắc thái khen/chê, hoặc nhầm nghĩa đen) (correct=false). "explanation" giải thích ngắn bằng tiếng Việt vì sao đúng/sai, kèm dịch câu.
+4) "desc" — Miêu tả để đoán thành ngữ: "description_zh" là 1 câu tiếng Trung ngắn gọn miêu tả ý nghĩa/tình huống/trạng thái mà thành ngữ diễn tả (KHÔNG được chứa thành ngữ hay để lộ quá 1 chữ của nó), ví dụ với 半信半疑: "听了对方的话，有些相信，又有些怀疑。"; "description_vi" là bản dịch tiếng Việt của câu miêu tả đó.
 
 Chỉ trả về JSON:
-{"fill":[{"hanzi":"","blanks":[0],"distractors":[""]}],"drag":[{"hanzi":"","sentence":"","vi":""}],"tf":[{"hanzi":"","sentence":"","correct":true,"explanation":""}]}`,
+{"fill":[{"hanzi":"","blanks":[0],"distractors":[""]}],"drag":[{"hanzi":"","sentence":"","vi":""}],"tf":[{"hanzi":"","sentence":"","correct":true,"explanation":""}],"desc":[{"hanzi":"","description_zh":"","description_vi":""}]}`,
       });
     } catch (e) {
       console.error("Gemini bài tập lỗi, dùng bộ sinh dự phòng:", e);
@@ -142,13 +170,20 @@ Chỉ trả về JSON:
   const fill: FillQ[] = [];
   const drag: DragQ[] = [];
   const tf: TfQ[] = [];
+  const desc: DescQ[] = [];
+  // Gemini đôi khi trả sai kiểu -> chỉ dùng khi đúng là mảng
+  const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
+  const aiFill = arr<NonNullable<AiOut["fill"]>[number]>(ai?.fill);
+  const aiDrag = arr<NonNullable<AiOut["drag"]>[number]>(ai?.drag);
+  const aiTf = arr<NonNullable<AiOut["tf"]>[number]>(ai?.tf);
+  const aiDesc = arr<NonNullable<AiOut["desc"]>[number]>(ai?.desc);
   idioms.forEach((i, k) => {
-    const f = ai?.fill?.find((x) => x?.hanzi === i.hanzi);
+    const f = aiFill.find((x) => x?.hanzi === i.hanzi);
     fill.push(localFill(i, idioms, f?.blanks, f?.distractors));
     if (f) usedAi++;
     else usedLocal++;
 
-    const d = ai?.drag?.find((x) => x?.hanzi === i.hanzi);
+    const d = aiDrag.find((x) => x?.hanzi === i.hanzi);
     if (d && typeof d.sentence === "string" && d.sentence.includes(BLANK) && !d.sentence.includes(i.hanzi)) {
       drag.push({ id: `drag-${i.id}`, idiomId: String(i.id), hanzi: i.hanzi, sentence: d.sentence, vi: d.vi || "" });
       usedAi++;
@@ -157,7 +192,7 @@ Chỉ trả về JSON:
       usedLocal++;
     }
 
-    const t = ai?.tf?.find((x) => x?.hanzi === i.hanzi);
+    const t = aiTf.find((x) => x?.hanzi === i.hanzi);
     if (t && typeof t.sentence === "string" && t.sentence.includes(i.hanzi) && typeof t.correct === "boolean") {
       tf.push({ id: `tf-${i.id}`, idiomId: String(i.id), hanzi: i.hanzi, sentence: t.sentence, correct: t.correct, explanation: t.explanation || "" });
       usedAi++;
@@ -165,12 +200,18 @@ Chỉ trả về JSON:
       tf.push(localTf(i, idioms, k));
       usedLocal++;
     }
+
+    const ds = aiDesc.find((x) => x?.hanzi === i.hanzi);
+    desc.push(makeDesc(i, ds));
+    if (ds) usedAi++;
+    else usedLocal++;
   });
 
   const result: ExerciseSet = {
     fill,
     drag: shuffle(drag),
     tf: shuffle(tf),
+    desc: shuffle(desc),
     source: usedLocal === 0 ? "ai" : usedAi === 0 ? "local" : "mixed",
   };
   return NextResponse.json(result);

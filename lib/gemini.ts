@@ -8,6 +8,17 @@ import { GoogleGenAI } from "@google/genai";
  */
 export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
+/** Model dự phòng khi model chính quá tải (503) hoặc hết lượt (429). Đổi bằng GEMINI_FALLBACK_MODELS="a,b" */
+const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || "gemini-3.1-flash-lite,gemini-2.5-flash-lite")
+  .split(",")
+  .map((m) => m.trim())
+  .filter(Boolean);
+
+function models(): string[] {
+  return [...new Set([GEMINI_MODEL, ...FALLBACK_MODELS])];
+}
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 function keys(): string[] {
   const list: string[] = [];
   if (process.env.GEMINI_API_KEY) list.push(process.env.GEMINI_API_KEY);
@@ -36,21 +47,30 @@ export function hasGemini() {
 type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
 export type ChatTurn = { role: "user" | "model"; parts: Part[] };
 
-async function withRotation<T>(fn: (ai: GoogleGenAI) => Promise<T>): Promise<T> {
+/**
+ * Thử lần lượt: từng model (chính -> dự phòng) x từng API key.
+ * Chỉ chuyển sang lượt khác khi lỗi tạm thời (quá tải / hết quota / model không tồn tại).
+ */
+async function withRotation<T>(fn: (ai: GoogleGenAI, model: string) => Promise<T>): Promise<T> {
   const ks = keys();
   if (!ks.length) throw new Error("NO_GEMINI_KEY");
   let lastErr: unknown;
-  for (let attempt = 0; attempt < ks.length; attempt++) {
-    const key = ks[(cursor + attempt) % ks.length];
-    try {
-      const r = await fn(client(key));
-      cursor = (cursor + attempt) % ks.length;
-      return r;
-    } catch (e) {
-      lastErr = e;
-      const msg = String((e as Error)?.message || e);
-      // Chỉ thử key khác khi hết quota / quá tải
-      if (!/429|503|RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded/i.test(msg)) throw e;
+  let attempt = 0;
+  for (const model of models()) {
+    for (let k = 0; k < ks.length; k++) {
+      const key = ks[(cursor + k) % ks.length];
+      try {
+        const r = await fn(client(key), model);
+        cursor = (cursor + k) % ks.length;
+        return r;
+      } catch (e) {
+        lastErr = e;
+        const msg = String((e as Error)?.message || e);
+        const retryable = /429|500|503|RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded|high demand|INTERNAL|404|NOT_FOUND|not found/i.test(msg);
+        if (!retryable) throw e;
+        attempt++;
+        if (attempt < 6) await sleep(Math.min(300 * attempt, 1200));
+      }
     }
   }
   throw lastErr;
@@ -65,9 +85,9 @@ export async function geminiText(opts: {
 }): Promise<string> {
   const contents =
     typeof opts.prompt === "string" ? opts.prompt : [{ role: "user", parts: opts.prompt }];
-  const res = await withRotation((ai) =>
+  const res = await withRotation((ai, model) =>
     ai.models.generateContent({
-      model: GEMINI_MODEL,
+      model,
       contents,
       config: {
         systemInstruction: opts.system,
@@ -87,22 +107,41 @@ export async function geminiJSON<T>(opts: {
   system?: string;
   temperature?: number;
 }): Promise<T> {
-  const text = await geminiText({ ...opts, json: true });
-  return parseLooseJSON<T>(text);
+  // Model Lite đôi khi trả JSON hỏng -> sửa lỗi nhỏ, nếu vẫn hỏng thì hỏi lại 1 lần
+  let lastErr: unknown;
+  for (let i = 0; i < 2; i++) {
+    const text = await geminiText({ ...opts, json: true, temperature: i === 0 ? opts.temperature : 0.2 });
+    try {
+      return parseLooseJSON<T>(text);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr;
+}
+
+/** Sửa các lỗi JSON hay gặp: dấu phẩy thừa, chú thích, ngoặc kép kiểu Trung/thông minh ở vị trí khóa */
+function repairJSON(t: string): string {
+  return t
+    .replace(/\/\/[^\n"]*$/gm, "")
+    .replace(/,\s*([}\]])/g, "$1")
+    .replace(/[\u201c\u201d]([A-Za-z_][A-Za-z0-9_]*)[\u201c\u201d]\s*:/g, '"$1":')
+    .replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":');
 }
 
 export function parseLooseJSON<T>(text: string): T {
   let t = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  const start = t.search(/[\[{]/);
+  const end = Math.max(t.lastIndexOf("}"), t.lastIndexOf("]"));
+  if (start >= 0 && end > start) t = t.slice(start, end + 1);
   try {
     return JSON.parse(t) as T;
   } catch {
-    const start = t.search(/[\[{]/);
-    const end = Math.max(t.lastIndexOf("}"), t.lastIndexOf("]"));
-    if (start >= 0 && end > start) {
-      t = t.slice(start, end + 1);
-      return JSON.parse(t) as T;
+    try {
+      return JSON.parse(repairJSON(t)) as T;
+    } catch {
+      throw new Error("JSON không hợp lệ từ Gemini");
     }
-    throw new Error("JSON không hợp lệ từ Gemini");
   }
 }
 
@@ -111,9 +150,9 @@ export async function geminiStream(opts: {
   history: ChatTurn[];
   system?: string;
 }): Promise<AsyncGenerator<string>> {
-  const stream = await withRotation((ai) =>
+  const stream = await withRotation((ai, model) =>
     ai.models.generateContentStream({
-      model: GEMINI_MODEL,
+      model,
       contents: opts.history,
       config: { systemInstruction: opts.system, temperature: 0.7 },
     })
