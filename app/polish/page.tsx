@@ -344,7 +344,9 @@ function PolishInner() {
   const mode: Mode | null = raw === "expr" || raw === "essay" ? raw : null;
   const go = (m: Mode | null) => router.push(m ? `/polish?mode=${m}` : "/polish");
 
-  useEffect(() => window.scrollTo({ top: 0 }), [mode]);
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [mode]);
 
   return (
     <div>

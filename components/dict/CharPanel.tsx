@@ -35,7 +35,9 @@ export default function CharPanel({ chars, meanings }: { chars: CharInfo[]; mean
   const writer = useRef<HanziWriterType | null>(null);
   const cur = chars[idx];
 
-  useEffect(() => setIdx(0), [chars]);
+  useEffect(() => {
+    setIdx(0);
+  }, [chars]);
 
   useEffect(() => {
     if (!cur || !box.current) return;

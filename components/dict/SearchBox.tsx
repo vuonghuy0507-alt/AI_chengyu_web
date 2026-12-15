@@ -46,7 +46,9 @@ export default function SearchBox({
   const boxRef = useRef<HTMLDivElement>(null);
   const reqId = useRef(0);
 
-  useEffect(() => setQ(initial), [initial]);
+  useEffect(() => {
+    setQ(initial);
+  }, [initial]);
 
   // Gợi ý tức thì từ kho (gõ đến đâu hiện đến đó)
   useEffect(() => {

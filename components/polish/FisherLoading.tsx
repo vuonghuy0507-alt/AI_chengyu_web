@@ -6,7 +6,9 @@ import FishingScene from "../FishingScene";
 /** Màn hình chờ: bác ngư dân câu cá trên biển anime + dòng chữ chạy */
 export default function FisherLoading({ text, compact = false }: { text: string; compact?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "center" }), []);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
   return (
     <div
       ref={ref}

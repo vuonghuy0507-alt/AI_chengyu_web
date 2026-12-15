@@ -66,7 +66,9 @@ function Face({ item, fields, note, side }: { item: Item; fields: Field[]; note:
 
 function FlipCard({ item, custom, big = false, hint }: { item: Item; custom: Custom; big?: boolean; hint: string }) {
   const [flipped, setFlipped] = useState(false);
-  useEffect(() => setFlipped(false), [item.id]);
+  useEffect(() => {
+    setFlipped(false);
+  }, [item.id]);
   return (
     <div className={`flip-scene ${big ? "h-[420px]" : "h-72"} w-full cursor-pointer`} onClick={() => setFlipped((f) => !f)} role="button" aria-label="Lật thẻ">
       <div className={`flip-inner h-full w-full ${flipped ? "flipped" : ""}`}>
