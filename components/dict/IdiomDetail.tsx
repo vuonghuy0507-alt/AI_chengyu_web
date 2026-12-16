@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLang } from "@/lib/i18n";
-import { api, copyText, lsGet, lsSet, speak } from "@/lib/client";
-import { hskLabel, splitList, splitPipe, type CharInfo, type Idiom } from "@/lib/types";
+import { api, copyText, speak } from "@/lib/client";
+import { hskLabel, parseBreakdown, splitList, splitPipe, type CharInfo, type Idiom } from "@/lib/types";
 import { useApp } from "../AppProvider";
-import { Dolphin, Shell, Starfish } from "../Decor";
+import { Shell, Starfish } from "../Decor";
 import CharPanel from "./CharPanel";
+import { pinyin } from "pinyin-pro";
 
 interface Example {
   zh: string;
@@ -21,9 +22,12 @@ interface Detail {
   links: Record<string, string>;
   examples: Example[];
 }
+/** Các cột AI vừa bổ sung (đã được ghi vào DB nếu máy chủ có quyền) */
 interface Enriched {
   meaning_vn?: string;
   meaning_cn?: string;
+  char_breakdown?: string;
+  origin?: string;
   story_vn?: string;
   story_cn?: string;
   examples?: { hanzi: string; vi: string; py?: string }[];
@@ -34,10 +38,10 @@ interface Enriched {
 
 const SECTIONS = [
   { id: "overview", key: "sec.overview", icon: "🐚" },
-  { id: "story", key: "sec.story", icon: "📜" },
   { id: "sentence", key: "sec.sentence", icon: "💬" },
+  { id: "story", key: "sec.story", icon: "📜" },
   { id: "compound", key: "sec.compound", icon: "🧩" },
-  { id: "feedback", key: "sec.feedback", icon: "🦀" },
+  { id: "feedback", key: "sec.feedback", icon: "✉️" },
 ] as const;
 
 function Highlight({ text, word }: { text: string; word: string }) {
@@ -48,21 +52,22 @@ function Highlight({ text, word }: { text: string; word: string }) {
       {parts.map((p, i) => (
         <span key={i}>
           {p}
-          {i < parts.length - 1 && <mark className="rounded bg-red-50 px-0.5 font-bold text-red-600">{word}</mark>}
+          {i < parts.length - 1 && <mark className="rounded bg-amber-100 px-0.5 font-bold text-amber-700">{word}</mark>}
         </span>
       ))}
     </>
   );
 }
 
-function Card({ id, title, icon, children, tone = "default", defaultOpen = true, ai = false }: { id?: string; title: string; icon: ReactNode; children: ReactNode; tone?: "default" | "yellow"; defaultOpen?: boolean; ai?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
+function Card({ id, title, icon, children, tone = "default", ai = false }: { id?: string; title: string; icon: ReactNode; children: ReactNode; tone?: "default" | "yellow"; ai?: boolean }) {
+  const [open, setOpen] = useState(true);
+  const { t } = useLang();
   return (
     <section id={id} className={`scroll-mt-28 overflow-hidden rounded-3xl ${tone === "yellow" ? "bg-amber-50 ring-2 ring-amber-200" : "water-card"}`}>
       <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-2 px-5 py-4 text-left">
         <span className="grid h-8 w-8 place-items-center">{icon}</span>
         <h3 className={`flex-1 font-black ${tone === "yellow" ? "text-amber-800" : "text-sea-800"}`}>{title}</h3>
-        {ai && <span className="ai-badge rounded-full px-2 py-0.5 text-[10px] font-bold">✨ AI</span>}
+        {ai && <span className="ai-badge rounded-full px-2 py-0.5 text-[10px] font-bold">✨ {t("d.aiTag")}</span>}
         <span className={`text-sea-600 transition ${open ? "rotate-180" : ""}`}>⌄</span>
       </button>
       {open && <div className="animate-pop px-5 pb-5">{children}</div>}
@@ -119,7 +124,8 @@ function downloadCardPng(i: Idiom, hanviet: string, meaning: string) {
 }
 
 export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate: (hanzi: string, id?: string) => void }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const zh = lang === "zh";
   const { toast, setChatIdiom, openChat } = useApp();
   const [d, setD] = useState<Detail | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -128,7 +134,6 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
   const [extra, setExtra] = useState<Enriched>({});
   const [enriching, setEnriching] = useState(false);
   const [active, setActive] = useState("overview");
-  const [storyLang, setStoryLang] = useState<"vn" | "cn">("vn");
   const [fb, setFb] = useState("");
 
   useEffect(() => {
@@ -143,18 +148,12 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
         setSaved(r.saved);
         setChatIdiom({ id: String(r.idiom.id), hanzi: r.idiom.hanzi });
         const i = r.idiom;
-        const missing = !i.meaning_vn || !r.examples.some((e) => e.vi) || !i.story_vn || !i.synonyms || !i.confusables;
-        if (!missing) return;
-        const cacheKey = `chengyu:enrich:${i.id}`;
-        const cached = lsGet<Enriched | null>(cacheKey, null);
-        if (cached) return setExtra(cached);
+        // Lazy Enrichment: chỉ gọi AI khi còn cột trống (NULL)
+        const fields = [i.meaning_cn, i.meaning_vn, i.char_breakdown, i.origin, i.story_cn, i.story_vn, i.example_hanzi, i.example_vi, i.synonyms, i.antonyms, i.confusables];
+        if (!fields.some((f) => f === null || f === undefined)) return;
         setEnriching(true);
         api<{ data: Enriched }>("/api/enrich", { json: { id: i.id } })
-          .then((e) => {
-            if (off) return;
-            setExtra(e.data || {});
-            if (e.data && Object.keys(e.data).length) lsSet(cacheKey, e.data);
-          })
+          .then((e) => !off && setExtra(e.data || {}))
           .catch(() => {})
           .finally(() => !off && setEnriching(false));
       })
@@ -166,7 +165,6 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
 
   useEffect(() => () => setChatIdiom(null), [setChatIdiom]);
 
-  // Đánh dấu mục đang xem ở menu trái
   useEffect(() => {
     if (!d) return;
     const obs = new IntersectionObserver(
@@ -183,16 +181,11 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
     return () => obs.disconnect();
   }, [d]);
 
-  const meanings = useMemo(() => {
-    const m: Record<string, string> = {};
-    for (const part of splitPipe(d?.idiom.char_breakdown)) {
-      const mm = part.match(/^(\S)\s*[（(]\s*(.+?)\s*[)）]$/);
-      if (mm) m[mm[1]] = mm[2];
-    }
-    return m;
-  }, [d]);
+  const breakdownText = d ? (d.idiom.char_breakdown ?? extra.char_breakdown ?? null) : null;
+  const breakdown = useMemo(() => parseBreakdown(breakdownText), [breakdownText]);
+  const meanings = useMemo(() => Object.fromEntries(breakdown.filter((b) => b.meaning).map((b) => [b.part, b.meaning])), [breakdown]);
 
-  if (err) return <p className="rounded-3xl bg-red-50 p-6 text-center text-red-600">🦀 {err}</p>;
+  if (err) return <p className="rounded-3xl bg-red-50 p-6 text-center text-red-600">⚠️ {err}</p>;
   if (!d)
     return (
       <div className="grid gap-5 lg:grid-cols-[190px_1fr_320px]">
@@ -208,14 +201,16 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
   const i = d.idiom;
   const meaningVn = i.meaning_vn || extra.meaning_vn || "";
   const meaningCn = i.meaning_cn || extra.meaning_cn || "";
-  const examples: Example[] = d.examples.some((e) => e.vi)
+  const mainMeaning = zh ? meaningCn : meaningVn;
+  const origin = i.origin || extra.origin || "";
+  const examples: Example[] = d.examples.length
     ? d.examples
     : extra.examples?.length
       ? extra.examples.map((e) => ({ zh: e.hanzi, py: e.py || "", vi: e.vi }))
-      : d.examples;
-  const exAi = !d.examples.some((e) => e.vi) && !!extra.examples?.length;
-  const storyVn = i.story_vn || extra.story_vn || "";
-  const storyCn = i.story_cn || extra.story_cn || "";
+      : [];
+  const exAi = !d.examples.length && !!extra.examples?.length;
+  const story = zh ? i.story_cn || extra.story_cn || "" : i.story_vn || extra.story_vn || "";
+  const storyAi = zh ? !i.story_cn && !!extra.story_cn : !i.story_vn && !!extra.story_vn;
   const syn = i.synonyms ? splitList(i.synonyms) : extra.synonyms || [];
   const ant = i.antonyms ? splitList(i.antonyms) : extra.antonyms || [];
   const confuse = i.confusables || extra.confusables || "";
@@ -273,51 +268,66 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
             </li>
           ))}
         </ul>
-        <Dolphin className="mx-auto mt-4 h-12 w-16 animate-float" />
       </nav>
 
       {/* CỘT GIỮA */}
       <div className="min-w-0 space-y-4">
         <section id="overview" className="glass relative scroll-mt-28 overflow-hidden rounded-[2rem] p-6 sm:p-8">
-          <div className="pointer-events-none absolute -right-6 -top-6 h-32 w-32 rounded-full bg-sea-200/50 blur-2xl" />
           <div className="relative flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="font-han text-5xl font-black tracking-[0.15em] text-coral drop-shadow-sm sm:text-6xl">{i.hanzi}</h1>
+              <h1 className="font-han text-5xl font-black tracking-[0.15em] text-sea-900 drop-shadow-sm sm:text-6xl">{i.hanzi}</h1>
               <p className="mt-2 text-xl font-semibold text-sea-700">[{i.pinyin}]</p>
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                {hsk ? (
-                  <span className="rounded-full bg-sea-700 px-3 py-1 font-bold text-white">{hsk}</span>
-                ) : (
-                  <span className="rounded-full bg-sea-100 px-3 py-1 font-semibold text-sea-700">HSK —</span>
-                )}
-                {d.hanviet && <span className="rounded-full bg-amber-100 px-3 py-1 font-semibold capitalize text-amber-800">Hán Việt: {d.hanviet}</span>}
+                {hsk ? <span className="rounded-full bg-sea-700 px-3 py-1 font-bold text-white">{hsk}</span> : <span className="rounded-full bg-sea-100 px-3 py-1 font-semibold text-sea-700">HSK —</span>}
+                {d.hanviet && !zh && <span className="rounded-full bg-amber-100 px-3 py-1 font-semibold capitalize text-amber-800">{t("c.hanviet")}: {d.hanviet}</span>}
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <button onClick={() => speak(i.hanzi)} title="Phát âm" className="wave-hover grid h-11 w-11 place-items-center rounded-full bg-white text-xl shadow ring-1 ring-sea-200">🔊</button>
-              <button onClick={toggleSave} disabled={saving} title={t("d.save")} className={`wave-hover grid h-11 w-11 place-items-center rounded-full text-xl shadow ring-1 ${saved ? "bg-coral text-white ring-coral" : "bg-white ring-sea-200"}`}>
-                {saved ? "★" : "☆"}
-              </button>
-              <button onClick={() => openChat(`Giải thích giúp mình thành ngữ ${i.hanzi}: sắc thái và cách dùng`)} className="ai-badge wave-hover rounded-full px-3 py-2 text-xs font-bold shadow">✨ AI</button>
+              <button onClick={() => speak(i.hanzi)} title={t("d.listen")} className="wave-hover grid h-11 w-11 place-items-center rounded-full bg-white text-xl shadow ring-1 ring-sea-200">🔊</button>
             </div>
           </div>
-          <p className="relative mt-4 text-lg text-sea-900">{meaningVn || <span className="skeleton inline-block h-5 w-64 rounded" />}</p>
+          <p className={`relative mt-4 text-lg text-sea-900 ${zh ? "font-han" : ""}`}>{mainMeaning || <span className="skeleton inline-block h-5 w-64 rounded" />}</p>
+
+          {/* CHIẾT TỰ — ô chính đầu tiên, ngay dưới nghĩa và trên thanh công cụ */}
+          <div className="relative mt-5 rounded-3xl bg-gradient-to-br from-amber-50 to-white p-4 ring-2 ring-amber-200">
+            <p className="mb-2 flex items-center gap-2 text-sm font-black text-amber-800">
+              🧩 {t("d.breakdown")}
+              {!i.char_breakdown && extra.char_breakdown && <span className="ai-badge rounded-full px-2 py-0.5 text-[10px] font-bold">✨ {t("d.aiTag")}</span>}
+            </p>
+            {breakdown.length ? (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {breakdown.map((b, k) => (
+                  <div key={k} className="flex items-center gap-3 rounded-2xl bg-white/90 px-3 py-2 ring-1 ring-amber-100">
+                    <span className="font-han grid h-11 min-w-11 place-items-center rounded-xl bg-sea-700 px-2 text-xl font-black text-white">{b.part}</span>
+                    {/* char_breakdown chỉ có nghĩa tiếng Việt -> giao diện 中文 hiện pinyin từng chữ để không trộn ngôn ngữ */}
+                    <span className="text-sea-900">{lang === "zh" ? pinyin(b.part) : b.meaning || "—"}</span>
+                  </div>
+                ))}
+              </div>
+            ) : enriching && breakdownText === null ? (
+              <div className="skeleton h-12 rounded-2xl" />
+            ) : (
+              <p className="text-sm text-sea-700">{t("d.noBreakdown")}</p>
+            )}
+          </div>
+
+          {/* Thanh công cụ */}
           <div className="relative mt-5 flex flex-wrap gap-2 border-t border-sea-200/70 pt-4">
             <button
               onClick={toggleSave}
               disabled={saving}
-              className={`wave-hover rounded-full px-5 py-2.5 text-sm font-bold shadow-md ${saved ? "bg-white text-coral ring-2 ring-coral" : "bg-gradient-to-r from-coral to-coral-dark text-white"}`}
+              className={`wave-hover rounded-full px-5 py-2.5 text-sm font-bold shadow-md ${saved ? "bg-white text-coral-dark ring-2 ring-coral" : "bg-gradient-to-r from-coral to-coral-dark text-white"}`}
             >
               {saved ? `✓ ${t("d.saved")}` : `🐚 ${t("d.save")}`}
             </button>
             <button onClick={async () => { if (await copyText(i.hanzi)) toast(t("toast.copied")); }} className="wave-hover rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow ring-1 ring-sea-200">
               📋 {t("d.copy")}
             </button>
-            <button onClick={() => downloadCardPng(i, d.hanviet, meaningVn)} className="wave-hover rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow ring-1 ring-sea-200">
+            <button onClick={() => downloadCardPng(i, zh ? "" : d.hanviet, mainMeaning)} className="wave-hover rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow ring-1 ring-sea-200">
               ⬇️ {t("d.download")}
             </button>
-            <button onClick={() => openChat()} className="wave-hover rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-ai shadow ring-1 ring-fuchsia-200">
-              🐙 {t("d.askAi")}
+            <button onClick={() => openChat(`${t("d.askPrefill")} ${i.hanzi}`)} className="wave-hover rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow ring-1 ring-sea-200">
+              🧓 {t("d.askAi")}
             </button>
           </div>
           {enriching && (
@@ -327,20 +337,28 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
           )}
         </section>
 
-        <Card title={t("d.meaning")} icon={<Shell className="h-7 w-7" />} ai={!i.meaning_vn && !!extra.meaning_vn}>
+        <Card title={t("d.meaning")} icon={<Shell className="h-7 w-7" />} ai={zh ? !i.meaning_cn && !!extra.meaning_cn : !i.meaning_vn && !!extra.meaning_vn}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl bg-white/80 p-4">
-              <p className="mb-1 text-xs font-bold uppercase tracking-wider text-sea-600">🇻🇳 {t("d.vn")}</p>
-              <p className="text-sea-900">{meaningVn || "—"}</p>
-            </div>
-            <div className="rounded-2xl bg-white/80 p-4">
-              <p className="mb-1 text-xs font-bold uppercase tracking-wider text-sea-600">🇨🇳 {t("d.cn")}</p>
-              <p className="font-han text-sea-900">{meaningCn || "—"}</p>
-            </div>
+            {zh ? (
+              <div className="rounded-2xl bg-white/80 p-4 sm:col-span-2">
+                <p className="font-han text-sea-900">{meaningCn || "—"}</p>
+              </div>
+            ) : (
+              <>
+                <div className="rounded-2xl bg-white/80 p-4">
+                  <p className="mb-1 text-xs font-bold uppercase tracking-wider text-sea-600">{t("d.vn")}</p>
+                  <p className="text-sea-900">{meaningVn || "—"}</p>
+                </div>
+                <div className="rounded-2xl bg-white/80 p-4">
+                  <p className="mb-1 text-xs font-bold uppercase tracking-wider text-sea-600">{t("d.cn")}</p>
+                  <p className="font-han text-sea-900">{meaningCn || "—"}</p>
+                </div>
+              </>
+            )}
           </div>
-          {i.origin && (
+          {origin && (
             <p className="mt-3 text-sm text-sea-800">
-              <span className="font-bold">📍 {t("d.origin")}:</span> <span className="font-han">{i.origin}</span>
+              <span className="font-bold">📍 {t("d.origin")}:</span> <span className="font-han">{origin}</span>
             </p>
           )}
         </Card>
@@ -358,9 +376,10 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
                           <Highlight text={e.zh} word={i.hanzi} />
                         </p>
                         {e.py && <p className="mt-1 text-sm text-sea-600">{e.py}</p>}
-                        {e.vi && <p className="mt-1 text-sm italic text-sea-800/80">→ {e.vi}</p>}
+                        {/* UI tiếng Trung: không lặp bản dịch tiếng Việt */}
+                        {e.vi && !zh && <p className="mt-1 text-sm italic text-sea-800/80">→ {e.vi}</p>}
                       </div>
-                      <button onClick={() => speak(e.zh.split(" — ")[0])} className="shrink-0 rounded-full p-1.5 hover:bg-sea-100" aria-label="Nghe câu">🔊</button>
+                      <button onClick={() => speak(e.zh.split(" — ")[0])} className="shrink-0 rounded-full p-1.5 hover:bg-sea-100" aria-label={t("d.listen")}>🔊</button>
                     </div>
                   </li>
                 ))}
@@ -374,21 +393,11 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
         </div>
 
         <div id="story" className="scroll-mt-28">
-          <Card title={t("sec.story")} icon={<span className="text-2xl">📜</span>} ai={!i.story_vn && !!extra.story_vn}>
-            {storyVn || storyCn ? (
-              <>
-                <div className="mb-3 inline-flex rounded-full bg-sea-100 p-1 text-xs font-bold">
-                  {(["vn", "cn"] as const).map((l) => (
-                    <button key={l} onClick={() => setStoryLang(l)} className={`rounded-full px-3 py-1 ${storyLang === l ? "bg-white text-coral shadow" : "text-sea-700"}`}>
-                      {l === "vn" ? "Tiếng Việt" : "中文"}
-                    </button>
-                  ))}
-                </div>
-                <div className="relative rounded-2xl bg-gradient-to-br from-amber-50 to-white p-5 leading-8 text-sea-900 ring-1 ring-amber-100">
-                  <span className="absolute -left-2 -top-3 text-4xl">📖</span>
-                  <p className={storyLang === "cn" ? "font-han" : ""}>{(storyLang === "vn" ? storyVn : storyCn) || storyVn || storyCn}</p>
-                </div>
-              </>
+          <Card title={t("sec.story")} icon={<span className="text-2xl">📜</span>} ai={storyAi}>
+            {story ? (
+              <div className="relative rounded-2xl bg-gradient-to-br from-amber-50 to-white p-5 leading-8 text-sea-900 ring-1 ring-amber-100">
+                <p className={zh ? "font-han" : ""}>{story}</p>
+              </div>
             ) : enriching ? (
               <div className="skeleton h-24 rounded-2xl" />
             ) : (
@@ -398,39 +407,29 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
         </div>
 
         <div id="compound" className="scroll-mt-28 space-y-4">
-          <Card title={`${t("d.syn")} / ${t("d.ant")}`} icon={<Starfish className="h-7 w-7" />} ai={(!i.synonyms && !!extra.synonyms?.length) || (!i.antonyms && !!extra.antonyms?.length)}>
+          <Card title={t("sec.compound")} icon={<Starfish className="h-7 w-7" />} ai={(!i.synonyms && !!extra.synonyms?.length) || (!i.antonyms && !!extra.antonyms?.length)}>
             <div className="grid grid-cols-2">
               <div className="pr-4">
-                <p className="mb-3 text-center text-sm font-black text-emerald-700">近义词 · Đồng nghĩa</p>
+                <p className="mb-3 text-center text-sm font-black text-emerald-700">{t("d.syn")}</p>
                 <div className="flex flex-col items-center gap-2">
                   {syn.length ? syn.map((w) => <Tag key={w} w={w} tone="syn" />) : <span className="text-sm text-sea-700/60">—</span>}
                 </div>
               </div>
               <div className="border-l-2 border-dashed border-sea-300 pl-4">
-                <p className="mb-3 text-center text-sm font-black text-red-600">反义词 · Trái nghĩa</p>
+                <p className="mb-3 text-center text-sm font-black text-red-600">{t("d.ant")}</p>
                 <div className="flex flex-col items-center gap-2">
                   {ant.length ? ant.map((w) => <Tag key={w} w={w} tone="ant" />) : <span className="text-sm text-sea-700/60">—</span>}
                 </div>
               </div>
             </div>
-            {i.char_breakdown && (
-              <div className="mt-5 rounded-2xl bg-white/80 p-4">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-sea-600">🧩 {t("d.breakdown")}</p>
-                <div className="flex flex-wrap gap-2">
-                  {splitPipe(i.char_breakdown).map((p, k) => (
-                    <span key={k} className="font-han rounded-xl bg-sea-50 px-3 py-1.5 text-sea-900 ring-1 ring-sea-200">{p}</span>
-                  ))}
-                </div>
-              </div>
-            )}
           </Card>
 
           {confuse && (
-            <Card title={`⚠️ ${t("d.confuse")}`} icon={<span className="text-2xl">💡</span>} tone="yellow" ai={!i.confusables}>
+            <Card title={t("d.confuse")} icon={<span className="text-2xl">💡</span>} tone="yellow" ai={!i.confusables}>
               <ul className="space-y-2">
                 {splitPipe(confuse).flatMap((c) => c.split(/;|；/)).filter(Boolean).map((c, k) => (
                   <li key={k} className="flex gap-2 text-amber-900">
-                    <span>🟡</span>
+                    <span>•</span>
                     <span>
                       <Highlight text={c.trim()} word={i.hanzi} />
                     </span>
@@ -439,11 +438,10 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
               </ul>
             </Card>
           )}
-          {enriching && <p className="text-center text-xs text-ai">✨ {t("d.aiNote")}</p>}
         </div>
 
         <section id="feedback" className="water-card scroll-mt-28 rounded-3xl p-5">
-          <h3 className="mb-3 flex items-center gap-2 font-black text-sea-800">🦀 {t("sec.feedback")}</h3>
+          <h3 className="mb-3 flex items-center gap-2 font-black text-sea-800">✉️ {t("sec.feedback")}</h3>
           <textarea value={fb} onChange={(e) => setFb(e.target.value)} rows={3} placeholder={t("d.fbPh")} className="w-full rounded-2xl border border-sea-200 bg-white p-3 text-sm outline-none focus:border-sea-500 focus:ring-2 focus:ring-sea-200" />
           <button onClick={sendFeedback} disabled={!fb.trim()} className="mt-2 rounded-full bg-sea-700 px-5 py-2 text-sm font-bold text-white disabled:opacity-40">
             {t("d.fbSend")}

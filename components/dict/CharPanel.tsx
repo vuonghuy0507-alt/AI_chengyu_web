@@ -26,7 +26,8 @@ function loadChar(c: string): Promise<CharData> {
 
 /** Bảng phân tích 4 chữ Hán + luyện viết (Hanzi Writer) */
 export default function CharPanel({ chars, meanings }: { chars: CharInfo[]; meanings: Record<string, string> }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const zh = lang === "zh";
   const [idx, setIdx] = useState(0);
   const [data, setData] = useState<CharData | null>(null);
   const [practice, setPractice] = useState<"off" | "on" | "done">("off");
@@ -98,7 +99,7 @@ export default function CharPanel({ chars, meanings }: { chars: CharInfo[]; mean
   return (
     <aside id="chars" className="water-card relative overflow-hidden rounded-[2rem] p-5">
       <Bubbles count={6} className="opacity-60" />
-      <h3 className="relative mb-3 flex items-center gap-2 font-black text-sea-800">🫧 {t("c.title")}</h3>
+      <h3 className="relative mb-3 flex items-center gap-2 font-black text-sea-800">✍️ {t("c.title")}</h3>
 
       <div className="relative mb-4 grid grid-cols-4 gap-2">
         {chars.map((c, i) => (
@@ -132,11 +133,11 @@ export default function CharPanel({ chars, meanings }: { chars: CharInfo[]; mean
             <button onClick={() => speak(cur.char)} aria-label="Nghe">🔊</button>
           </dd>
         </div>
-        <div className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 ring-1 ring-amber-200">
+        {!zh && <div className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 ring-1 ring-amber-200">
           <dt className="text-amber-800">{t("c.hanviet")}</dt>
           <dd className="font-black capitalize text-amber-900">{cur.hanviet || "—"}</dd>
-        </div>
-        {meanings[cur.char] && (
+        </div>}
+        {!zh && meanings[cur.char] && (
           <div className="flex items-center justify-between gap-3 rounded-xl bg-white/80 px-3 py-2">
             <dt className="shrink-0 text-sea-700">{t("c.form")}</dt>
             <dd className="text-right font-semibold text-sea-900">{meanings[cur.char]}</dd>
