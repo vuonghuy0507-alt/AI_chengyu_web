@@ -1,5 +1,5 @@
-import OceanLoader from "@/components/OceanLoader";
+import GlobalLoading from "@/components/GlobalLoading";
 
 export default function Loading() {
-  return <OceanLoader />;
+  return <GlobalLoading active />;
 }

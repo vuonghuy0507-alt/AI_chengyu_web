@@ -6,26 +6,28 @@
   --color-sea-200: #b2ebf2;
   --color-sea-300: #80deea;
   --color-sea-400: #4fc3f7;
-  --color-sea-500: #29b6f6;
-  --color-sea-600: #0288d1;
-  --color-sea-700: #0277bd;
-  --color-sea-800: #01579b;
-  --color-sea-900: #0b3d66;
-  --color-coral: #ff7043;
-  --color-coral-dark: #f4511e;
+  --color-sea-500: #38BDF8;
+  --color-sea-600: #0284C7;
+  --color-sea-700: #0369A1;
+  --color-sea-800: #075985;
+  --color-sea-900: #0C4A6E;
+  /* điểm nhấn / nút chính: amber */
+  --color-coral: #F59E0B;
+  --color-coral-dark: #D97706;
   --color-ai: #9c27b0;
   --color-ivory: #fffdf6;
-  --font-sans: "Be Vietnam Pro", "Noto Serif SC", system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", "Noto Sans SC", system-ui, sans-serif;
   --font-display: "Playfair Display", "Be Vietnam Pro", serif;
-  --font-han: "Noto Serif SC", "Songti SC", "SimSun", serif;
+  --font-han: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
 html {
   scroll-behavior: smooth;
 }
 body {
-  background: linear-gradient(180deg, #e0f7fa 0%, #f0fbfd 40%, #e8f6fb 100%);
-  color: #0b3d66;
+  /* nền đại dương động nằm ở components/ocean/OceanBackground.tsx */
+  background: #0369A1;
+  color: #0C4A6E;
   font-family: var(--font-sans);
   min-height: 100vh;
 }
@@ -35,7 +37,7 @@ body {
 
 /* ---------- Kính mờ (glassmorphism) ---------- */
 .glass {
-  background: rgba(255, 255, 255, 0.62);
+  background: rgba(255, 255, 255, 0.82);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.75);
@@ -48,7 +50,7 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.35);
 }
 .water-card {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(224, 247, 250, 0.85));
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.96), rgba(224, 242, 254, 0.92));
   border: 1px solid rgba(178, 235, 242, 0.9);
   box-shadow: 0 8px 24px rgba(2, 136, 209, 0.1), inset 0 -6px 18px rgba(178, 235, 242, 0.35);
 }
@@ -57,8 +59,11 @@ body {
   color: #fff;
 }
 .ocean-gradient {
-  background: linear-gradient(90deg, #0288d1, #26c6da);
+  background: linear-gradient(90deg, #0369A1, #0EA5E9);
 }
+/* Tiêu đề đặt trực tiếp trên nền biển */
+.on-sea { color: #F8FAFC; text-shadow: 0 3px 12px rgba(12, 74, 110, .65); }
+.on-sea-sub { color: #E2E8F0; text-shadow: 0 2px 8px rgba(12, 74, 110, .6); }
 
 /* ---------- Hoạt ảnh ---------- */
 @keyframes bubble-rise {
@@ -135,3 +140,4 @@ body {
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .marquee { animation: marquee 14s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .marquee { animation: none; } }
+@keyframes twinkle { 0%,100% { opacity: .25 } 50% { opacity: 1 } }
