@@ -6,7 +6,7 @@ import { useLang } from "@/lib/i18n";
 import { api } from "@/lib/client";
 import { hskLabel, type IdiomLite } from "@/lib/types";
 import { useApp } from "@/components/AppProvider";
-import { Bubbles, Fish, Starfish, WaveStrip } from "@/components/Decor";
+import { Starfish } from "@/components/Decor";
 import SearchBox from "@/components/dict/SearchBox";
 import IdiomDetail from "@/components/dict/IdiomDetail";
 
@@ -22,7 +22,7 @@ function ResultGrid({ q, onOpen }: { q: string; onOpen: (i: IdiomLite) => void }
 
   return (
     <section>
-      <h2 className="mb-4 flex items-center gap-2 text-lg font-black text-sea-800">
+      <h2 className="on-sea mb-4 flex items-center gap-2 text-lg font-black">
         <Starfish className="h-7 w-7" /> {q ? `${t("dict.results")}: “${q}”` : t("dict.popular")}
       </h2>
       {!items ? (
@@ -30,7 +30,7 @@ function ResultGrid({ q, onOpen }: { q: string; onOpen: (i: IdiomLite) => void }
           {Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton h-36 rounded-3xl" />)}
         </div>
       ) : items.length === 0 ? (
-        <p className="glass rounded-3xl p-8 text-center text-sea-700">{q ? t("search.none") : t("dict.empty")}</p>
+        q ? <AiFallback q={q} /> : <p className="glass rounded-3xl p-8 text-center text-sea-700">{t("dict.empty")}</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((it) => {
@@ -53,10 +53,75 @@ function ResultGrid({ q, onOpen }: { q: string; onOpen: (i: IdiomLite) => void }
   );
 }
 
+/** Thành ngữ AI đoán nhưng chưa có trong kho -> AI xác minh + thêm vào kho (Lazy Enrichment) rồi mở */
+function useCreateIdiom() {
+  const { toast, openChat } = useApp();
+  const { t } = useLang();
+  const router = useRouter();
+  const [creating, setCreating] = useState<string | null>(null);
+  const create = async (g: { hanzi: string; pinyin?: string }) => {
+    if (creating) return;
+    setCreating(g.hanzi);
+    toast(t("dict.creating"), "info");
+    try {
+      const r = await api<{ id: string | null }>("/api/idiom/create", { json: { hanzi: g.hanzi } });
+      if (r.id) router.push(`/dictionary?id=${encodeURIComponent(r.id)}`);
+    } catch (e) {
+      toast((e as Error).message, "error");
+      openChat(`${t("dict.askChat")} ${g.hanzi}`);
+    } finally {
+      setCreating(null);
+    }
+  };
+  return { create, creating };
+}
+
+interface Guess {
+  hanzi: string;
+  pinyin: string;
+  meaning_vn: string;
+}
+
+function AiFallback({ q }: { q: string }) {
+  const { t } = useLang();
+  const { create, creating } = useCreateIdiom();
+  const [st, setSt] = useState<{ loading: boolean; guesses: Guess[]; items: IdiomLite[] }>({ loading: true, guesses: [], items: [] });
+  const router = useRouter();
+  useEffect(() => {
+    setSt({ loading: true, guesses: [], items: [] });
+    api<{ items: IdiomLite[]; guesses: Guess[] }>("/api/suggest", { json: { q } })
+      .then((r) => setSt({ loading: false, guesses: r.guesses, items: r.items }))
+      .catch(() => setSt({ loading: false, guesses: [], items: [] }));
+  }, [q]);
+  if (st.loading) return <p className="glass rounded-3xl p-6 text-center text-sm font-semibold text-ai">✨ {t("dict.aiGuessing")}</p>;
+  if (!st.items.length && !st.guesses.length) return <p className="glass rounded-3xl p-8 text-center text-sea-700">{t("search.none")}</p>;
+  return (
+    <div className="glass rounded-3xl p-5">
+      <p className="mb-3 text-sm font-bold text-ai">✨ {t("search.ai")}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {st.items.map((it) => (
+          <button key={it.id} onClick={() => router.push(`/dictionary?id=${encodeURIComponent(it.id)}`)} className="water-card wave-hover rounded-2xl p-4 text-left">
+            <p className="font-han text-2xl font-black text-sea-900">{it.hanzi}</p>
+            <p className="text-sm font-semibold text-sea-600">{it.pinyin}</p>
+          </button>
+        ))}
+        {st.guesses.map((g) => (
+          <button key={g.hanzi} onClick={() => create(g)} disabled={!!creating} className="water-card wave-hover rounded-2xl p-4 text-left disabled:opacity-60">
+            <p className="font-han text-2xl font-black text-sea-900">{g.hanzi}</p>
+            <p className="text-sm font-semibold text-sea-600">{g.pinyin}</p>
+            <p className="mt-1 text-xs text-sea-800/80">{g.meaning_vn}</p>
+            <p className="mt-2 text-xs font-bold text-ai">{creating === g.hanzi ? "…" : `＋ ${t("dict.addToDb")}`}</p>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function DictionaryInner() {
   const params = useSearchParams();
   const router = useRouter();
-  const { openChat } = useApp();
+  const { create } = useCreateIdiom();
   const id = params.get("id");
   const q = params.get("q") || "";
 
@@ -67,9 +132,7 @@ function DictionaryInner() {
 
   return (
     <div>
-      <section className="relative z-30 bg-gradient-to-b from-sea-200 via-sea-100 to-transparent pb-10 pt-8">
-        <Bubbles count={10} />
-        <Fish className="animate-float absolute right-[6%] top-6 hidden h-10 w-16 md:block" body="#ffca28" />
+      <section className="relative z-30 pb-10 pt-8">
         <div className="relative mx-auto max-w-3xl px-4">
           <SearchBox
             initial={id ? "" : q}
@@ -77,11 +140,10 @@ function DictionaryInner() {
             onSubmit={(text) => router.push(text ? `/dictionary?q=${encodeURIComponent(text)}` : "/dictionary")}
             onPick={(item) => {
               if ("id" in item) openId(String(item.id));
-              else openChat(`Giải thích giúp mình thành ngữ ${item.hanzi} (${item.pinyin}): nghĩa, sắc thái, điển tích và ví dụ`);
+              else create(item);
             }}
           />
         </div>
-        <WaveStrip className="bottom-0" fill="rgba(255,255,255,.6)" height={18} duration={18} />
       </section>
 
       <div className="mx-auto max-w-7xl px-4 pb-28">

@@ -45,3 +45,10 @@ export function stripTones(s: string): string {
 
 export const HAN_RE = /[㐀-鿿豈-﫿]/;
 export const HAN_RE_G = /[㐀-鿿豈-﫿]/g;
+
+/** Khóa so khớp pinyin: bỏ dấu, bỏ khoảng trắng/ký tự lạ, ü -> v. "wáng yáng bǔ láo" -> "wangyangbulao" */
+export function pinyinKey(s: string): string {
+  return stripTones(s.toLowerCase())
+    .replace(/ü/g, "v")
+    .replace(/[^a-z]/g, "");
+}

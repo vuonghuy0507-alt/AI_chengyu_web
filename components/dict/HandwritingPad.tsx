@@ -62,7 +62,7 @@ export default function HandwritingPad({ onPick, onClose }: { onPick: (s: string
     try {
       const r = await api<{ candidates: string[] }>("/api/handwriting", { json: { image: canvas.current.toDataURL("image/png") } });
       setCands(r.candidates);
-      if (!r.candidates.length) setErr("Chưa nhận ra chữ, thử viết to và rõ hơn nhé");
+      if (!r.candidates.length) setErr(t("hw.none"));
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -88,9 +88,9 @@ export default function HandwritingPad({ onPick, onClose }: { onPick: (s: string
           className="mizige aspect-square w-full touch-none rounded-2xl"
         />
         <div className="mt-3 flex gap-2">
-          <button onClick={reset} className="flex-1 rounded-full bg-white py-2 text-sm font-semibold text-sea-700 ring-1 ring-sea-200">🧽 Xóa</button>
+          <button onClick={reset} className="flex-1 rounded-full bg-white py-2 text-sm font-semibold text-sea-700 ring-1 ring-sea-200">🧽 {t("hw.clear")}</button>
           <button onClick={recognize} disabled={!dirty || busy} className="ai-badge flex-1 rounded-full py-2 text-sm font-bold disabled:opacity-50">
-            {busy ? "..." : "✨ Nhận dạng"}
+            {busy ? "..." : `✨ ${t("hw.recognize")}`}
           </button>
         </div>
         {err && <p className="mt-2 text-center text-xs text-red-600">{err}</p>}

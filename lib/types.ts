@@ -55,3 +55,22 @@ export function hskLabel(level: string | number | null | undefined): string | nu
   if (!Number.isNaN(n) && n >= 7) return "HSK7-9";
   return `HSK${s}`;
 }
+
+/**
+ * Đọc cột char_breakdown. Định dạng chuẩn: "画: vẽ | 蛇: con rắn".
+ * Vẫn đọc được dạng cũ "画 (vẽ)". Chuỗi rỗng = từ láy thuần, không có chiết tự.
+ */
+export function parseBreakdown(text: string | null | undefined): { part: string; meaning: string }[] {
+  if (!text) return [];
+  return text
+    .split("|")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => {
+      const colon = p.match(/^([^:：]+?)\s*[:：]\s*(.*)$/);
+      if (colon) return { part: colon[1].trim(), meaning: colon[2].trim() };
+      const paren = p.match(/^(\S+?)\s*[（(]\s*(.+?)\s*[)）]$/);
+      if (paren) return { part: paren[1], meaning: paren[2] };
+      return { part: p, meaning: "" };
+    });
+}

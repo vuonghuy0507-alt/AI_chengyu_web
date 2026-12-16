@@ -45,6 +45,12 @@ export default function SearchBox({
   const recRef = useRef<SR | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const reqId = useRef(0);
+  const resultsRef = useRef<IdiomLite[]>([]);
+  const loadingRef = useRef(false);
+  useEffect(() => {
+    resultsRef.current = results;
+    loadingRef.current = loading;
+  }, [results, loading]);
 
   useEffect(() => {
     setQ(initial);
@@ -60,31 +66,50 @@ export default function SearchBox({
       setGuesses([]);
       return;
     }
+    // Gõ đến đâu gợi ý đến đó — CHỈ lấy từ kho dữ liệu, không gọi AI ở bước này
     setLoading(true);
+    setAiItems([]);
+    setGuesses([]);
+    setAiLoading(false);
     const t1 = setTimeout(async () => {
       try {
         const r = await api<{ results: IdiomLite[] }>(`/api/search?q=${encodeURIComponent(query)}&limit=8`);
         if (id === reqId.current) setResults(r.results);
       } catch {}
       if (id === reqId.current) setLoading(false);
-    }, 180);
-    // AI đoán từ (chậm hơn để tiết kiệm lượt gọi)
-    setAiLoading(true);
-    const t2 = setTimeout(async () => {
-      try {
-        const r = await api<{ items: IdiomLite[]; guesses: Guess[] }>("/api/suggest", { json: { q: query } });
-        if (id === reqId.current) {
-          setAiItems(r.items);
-          setGuesses(r.guesses);
-        }
-      } catch {}
-      if (id === reqId.current) setAiLoading(false);
-    }, 750);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
+    }, 160);
+    return () => clearTimeout(t1);
   }, [q]);
+
+  /** Chỉ khi bấm Tìm mà kho KHÔNG có kết quả mới nhờ AI đoán */
+  const askAI = async () => {
+    const query = q.trim();
+    if (!query) return;
+    const id = reqId.current;
+    setOpen(true);
+    setAiLoading(true);
+    try {
+      const r = await api<{ items: IdiomLite[]; guesses: Guess[] }>("/api/suggest", { json: { q: query } });
+      if (id === reqId.current) {
+        setAiItems(r.items);
+        setGuesses(r.guesses);
+      }
+    } catch {}
+    if (id === reqId.current) setAiLoading(false);
+  };
+
+  const submit = async () => {
+    const query = q.trim();
+    if (!query) return;
+    for (let i = 0; i < 10 && loadingRef.current; i++) await new Promise((r) => setTimeout(r, 120));
+    const found = resultsRef.current;
+    if (found.length) {
+      if (onSubmit) {
+        setOpen(false);
+        onSubmit(query);
+      } else pick(found[0]);
+    } else askAI();
+  };
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -107,7 +132,7 @@ export default function SearchBox({
     const W = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
     const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
     if (!Ctor) {
-      toast("Trình duyệt chưa hỗ trợ nhận giọng nói (hãy dùng Chrome/Edge)", "error");
+      toast(t("search.noVoice"), "error");
       return;
     }
     if (listening) {
@@ -125,7 +150,7 @@ export default function SearchBox({
     rec.onend = () => setListening(false);
     rec.onerror = (e) => {
       setListening(false);
-      if (e.error === "not-allowed") toast("Bạn cần cho phép dùng micro", "error");
+      if (e.error === "not-allowed") toast(t("search.micDenied"), "error");
     };
     recRef.current = rec;
     setListening(true);
@@ -142,11 +167,9 @@ export default function SearchBox({
       setActive((a) => Math.max(a - 1, -1));
     } else if (e.key === "Enter") {
       e.preventDefault();
+      if (e.nativeEvent.isComposing) return;
       if (active >= 0 && flat[active]) pick(flat[active]);
-      else if (onSubmit) {
-        setOpen(false);
-        onSubmit(q.trim());
-      } else if (flat[0]) pick(flat[0]);
+      else submit();
     } else if (e.key === "Escape") setOpen(false);
   };
 
@@ -185,7 +208,7 @@ export default function SearchBox({
           onKeyDown={onKey}
           placeholder={listening ? t("search.listening") : t("search.ph")}
           className={`min-w-0 flex-1 bg-transparent px-2 text-sea-900 outline-none placeholder:text-sea-700/45 ${compact ? "py-2 text-sm" : "py-3 text-base sm:text-lg"}`}
-          aria-label="Tìm thành ngữ"
+          aria-label={t("search.ph")}
         />
         {q && (
           <button onClick={() => { setQ(""); setOpen(false); }} aria-label="Xóa" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sea-700/60 hover:bg-sea-100">✕</button>
@@ -198,10 +221,16 @@ export default function SearchBox({
         </button>
         <button
           onClick={() => setInputLang((l) => (l === "zh" ? "vi" : "zh"))}
-          title="Ngôn ngữ nhập giọng nói"
+          title={t("search.voiceLang")}
           className="mr-1 shrink-0 rounded-full bg-sea-100 px-2.5 py-1.5 text-xs font-black text-sea-700 hover:bg-sea-200"
         >
           {inputLang === "zh" ? "CN" : "VI"}
+        </button>
+        <button
+          onClick={submit}
+          className={`shrink-0 rounded-full bg-gradient-to-r from-coral to-coral-dark font-bold text-white shadow ${compact ? "px-3 py-1.5 text-xs" : "px-4 py-2.5 text-sm sm:px-5"}`}
+        >
+          {t("search.go")}
         </button>
       </div>
 
@@ -209,7 +238,9 @@ export default function SearchBox({
         <div className="glass animate-pop absolute inset-x-0 top-full z-40 mt-2 max-h-[60vh] overflow-y-auto rounded-3xl p-2 scrollbar-thin">
           {loading && !results.length && <div className="skeleton m-2 h-10 rounded-2xl" />}
           {!loading && !results.length && !aiOnly.length && !guesses.length && !aiLoading && (
-            <p className="p-3 text-sm text-sea-700">{t("search.none")}</p>
+            <button onClick={askAI} className="w-full rounded-2xl p-3 text-left text-sm text-sea-700 hover:bg-sea-50">
+              {t("search.none")} <b className="text-ai">✨ {t("search.askAi")}</b>
+            </button>
           )}
           <ul>
             {results.map((r, i) => <Row key={r.id} item={r} idx={i} />)}

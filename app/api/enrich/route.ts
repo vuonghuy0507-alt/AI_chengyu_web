@@ -1,60 +1,70 @@
 import { NextResponse } from "next/server";
-import { getIdiom } from "@/lib/data";
-import { geminiJSON, hasGemini } from "@/lib/gemini";
+import { getIdiom, idiomCols } from "@/lib/data";
+import { hasGemini } from "@/lib/gemini";
+import { buildExamples } from "@/lib/hanviet";
+import { generateFields, missingFields, toDbValues, type ContentField } from "@/lib/enrich";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { IS_DEMO } from "@/lib/env";
 import { isResponse, requireUser } from "@/lib/api";
-import { splitPipe } from "@/lib/types";
-import { sentencePinyin } from "@/lib/hanviet";
 
-export interface Enriched {
-  meaning_vn?: string;
-  meaning_cn?: string;
-  story_vn?: string;
-  story_cn?: string;
-  examples?: { hanzi: string; vi: string; py?: string }[];
-  synonyms?: string[];
-  antonyms?: string[];
-  confusables?: string;
-}
+export const maxDuration = 60;
 
-// AI bổ sung các trường còn trống (kho 30.000 thành ngữ thô chỉ có nghĩa tiếng Trung)
+/**
+ * LAZY ENRICHMENT
+ * - Đủ 14 cột: không gọi AI.
+ * - Thiếu cột: AI chỉ sinh các cột thiếu -> UPDATE đúng các cột đang NULL (không ghi đè dữ liệu có sẵn).
+ */
 export async function POST(req: Request) {
   const user = await requireUser();
   if (isResponse(user)) return user;
   const { id } = (await req.json().catch(() => ({}))) as { id?: string };
   const idiom = id ? await getIdiom(String(id)) : null;
   if (!idiom) return NextResponse.json({ error: "Không tìm thấy" }, { status: 404 });
-  if (!hasGemini()) return NextResponse.json({ data: {} });
 
-  const need: string[] = [];
-  if (!idiom.meaning_vn) need.push(`"meaning_vn": "nghĩa tiếng Việt (nghĩa đen; nghĩa bóng), 1-2 câu"`);
-  if (!idiom.meaning_cn) need.push(`"meaning_cn": "释义（简体中文，1-2句）"`);
-  const exVi = splitPipe(idiom.example_vi);
-  if (!idiom.example_hanzi || exVi.length === 0)
-    need.push(`"examples": [{"hanzi":"câu ví dụ tiếng Trung tự nhiên có chứa nguyên văn thành ngữ","vi":"bản dịch tiếng Việt"}] (đúng 3 câu, mức độ trang trọng -> thân mật)`);
-  if (!idiom.story_vn) need.push(`"story_vn": "điển tích/nguồn gốc kể ngắn gọn sinh động bằng tiếng Việt (3-5 câu); nếu thành ngữ không có điển tích thì để chuỗi rỗng"`);
-  if (!idiom.story_cn) need.push(`"story_cn": "典故（简体中文，3-5句，没有则留空）"`);
-  if (!idiom.synonyms) need.push(`"synonyms": ["tối đa 3 thành ngữ gần nghĩa"]`);
-  if (!idiom.antonyms) need.push(`"antonyms": ["tối đa 3 thành ngữ trái nghĩa, có thể rỗng"]`);
-  if (!idiom.confusables) need.push(`"confusables": "1-2 câu hoàn chỉnh tiếng Việt chỉ ra thành ngữ dễ nhầm và cách phân biệt"`);
-  if (!need.length) return NextResponse.json({ data: {} });
+  const need = missingFields(idiom);
+  if (!need.length) return NextResponse.json({ data: {}, saved: false, complete: true });
+  if (!hasGemini()) return NextResponse.json({ data: {}, saved: false });
 
+  let values: Partial<Record<ContentField, string>> = {};
   try {
-    const data = await geminiJSON<Enriched>({
-      temperature: 0.4,
-      system: "Bạn là chuyên gia Hán ngữ học, soạn tài liệu học thành ngữ cho người Việt. Chỉ dùng thông tin chính xác, không bịa điển tích.",
-      prompt: `Thành ngữ: ${idiom.hanzi} (${idiom.pinyin})
-Thông tin sẵn có: 释义: ${idiom.meaning_cn || "无"}; Nguồn gốc: ${idiom.origin || "无"}; Ví dụ: ${idiom.example_hanzi || "无"}
-Hãy trả về JSON object CHỈ gồm các khóa sau:
-{${need.join(",\n")}}`,
-    });
-    if (Array.isArray(data?.examples)) {
-      data.examples = data.examples
-        .filter((e) => e && typeof e.hanzi === "string")
-        .map((e) => ({ ...e, py: sentencePinyin(e.hanzi) }));
-    }
-    return NextResponse.json({ data });
+    const raw = await generateFields(idiom, need);
+    values = toDbValues(raw, need, idiom.hanzi);
   } catch (e) {
-    console.error("Enrich lỗi:", e);
-    return NextResponse.json({ data: {}, error: "AI tạm thời bận" });
+    console.error("[enrich] AI lỗi:", idiom.hanzi, e);
+    return NextResponse.json({ data: {}, saved: false, error: "AI tạm thời bận" });
   }
+
+  // Ghi DB: chỉ các cột còn NULL
+  let saved = false;
+  const admin = IS_DEMO ? null : createAdminClient();
+  if (admin && Object.keys(values).length) {
+    const cols = await idiomCols(await createClient());
+    const patch: Record<string, string> = {};
+    for (const [f, v] of Object.entries(values)) {
+      const dbCol = f === "meaning_vn" ? cols.meaning : f === "story_vn" ? cols.story : f;
+      patch[dbCol] = v as string;
+    }
+    let q = admin.from("idioms").update(patch, { count: "exact" }).eq("id", idiom.id);
+    for (const c of Object.keys(patch)) q = q.is(c, null);
+    const { error, count } = await q;
+    if (error) console.error("[enrich] UPDATE lỗi:", idiom.hanzi, error.message);
+    else {
+      saved = (count ?? 0) > 0;
+      console.log(`[enrich] ${idiom.hanzi}: điền ${Object.keys(patch).join(", ")} -> ${saved ? "đã lưu" : "bỏ qua (đã có người điền)"}`);
+    }
+  }
+
+  // Trả về cho giao diện (ví dụ kèm pinyin)
+  const examples =
+    values.example_hanzi !== undefined ? buildExamples(values.example_hanzi, values.example_vi ?? idiom.example_vi, idiom.hanzi) : undefined;
+  return NextResponse.json({
+    data: {
+      ...values,
+      synonyms: values.synonyms ? values.synonyms.split(",") : undefined,
+      antonyms: values.antonyms ? values.antonyms.split(",") : undefined,
+      examples: examples?.map((e) => ({ hanzi: e.zh, py: e.py, vi: e.vi })),
+    },
+    saved,
+  });
 }
