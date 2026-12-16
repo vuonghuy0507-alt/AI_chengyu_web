@@ -11,6 +11,7 @@ import FishingStage, { type Pose } from "@/components/ocean/FishingStage";
 import FishCard, { type DailyData } from "@/components/home/FishCard";
 import SearchBox from "@/components/dict/SearchBox";
 
+import { Icon, type IconName } from "@/components/pixel/Pixel";
 type Phase = "boot" | "idle" | "fishing" | "caught" | "wave" | "sailing" | "learn";
 interface DailyStore {
   date: string;
@@ -27,11 +28,36 @@ interface Card {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const FEATURES: { href: string; icon: string; title: DictKey; desc: DictKey }[] = [
-  { href: "/dictionary", icon: "🔎", title: "nav.dict", desc: "home.f.dict" },
-  { href: "/polish", icon: "✒️", title: "nav.polish", desc: "home.f.polish" },
-  { href: "/exercises", icon: "📝", title: "nav.exercise", desc: "home.f.ex" },
-  { href: "/flashcards", icon: "🗂️", title: "nav.flash", desc: "home.f.flash" },
+/* Card luân phiên màu (Neo-Brutalism) */
+const CARD_TONES = ["bg-white", "bg-[#FFF0C2]", "bg-[#DCEEFF]", "bg-[#FFD3E2]"];
+const ICON_TONES = ["bg-primary", "bg-coral", "bg-kelp", "bg-reef"];
+
+/** Sóng lớn trào qua màn hình — vẽ bằng bậc pixel màu phẳng, mép bọt trắng viền đen */
+function BigPixelWave() {
+  const top = (x: number, y0: number, amp: number, seed: number) =>
+    Math.round((y0 + Math.sin((x + seed) / 260) * amp - (x > 2200 ? (x - 2200) * 0.25 : 0)) / 20) * 20;
+  const steps = (y0: number, amp: number, seed: number) => {
+    let d = `M0 800 V${top(0, y0, amp, seed)}`;
+    for (let x = 0; x <= 2600; x += 40) d += ` H${x} V${top(x, y0, amp, seed)}`;
+    return d + " H2600 V800 Z";
+  };
+  return (
+    <svg viewBox="0 0 2600 800" preserveAspectRatio="none" className="h-full w-full" shapeRendering="crispEdges">
+      <path d={steps(220, 70, 0)} fill="#00D4FF" stroke="#000" strokeWidth="8" />
+      <path d={steps(300, 60, 120)} fill="#1E90FF" />
+      <path d={steps(420, 50, 260)} fill="#0B3D91" />
+      {Array.from({ length: 26 }, (_, i) => (
+        <rect key={i} x={i * 100 + 20} y={top(i * 100 + 20, 220, 70, 0) - 20} width="40" height="20" fill="#FFFFFF" stroke="#000" strokeWidth="6" />
+      ))}
+    </svg>
+  );
+}
+
+const FEATURES: { href: string; icon: IconName; title: DictKey; desc: DictKey }[] = [
+  { href: "/dictionary", icon: "search" as IconName, title: "nav.dict", desc: "home.f.dict" },
+  { href: "/polish", icon: "pen" as IconName, title: "nav.polish", desc: "home.f.polish" },
+  { href: "/exercises", icon: "notes" as IconName, title: "nav.exercise", desc: "home.f.ex" },
+  { href: "/flashcards", icon: "cards" as IconName, title: "nav.flash", desc: "home.f.flash" },
 ];
 
 export default function Home() {
@@ -126,9 +152,9 @@ export default function Home() {
           <AnimatePresence>
             {(phase === "idle" || phase === "fishing") && (
               <motion.header key="title" className="absolute inset-x-0 top-[5vh] z-10 px-4 text-center" initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -30 }}>
-                <h1 className="font-display text-4xl font-black text-[#F8FAFC] drop-shadow-[0_4px_12px_rgba(12,74,110,.6)] sm:text-6xl">{t("fish.title")}</h1>
-                <p className="mt-2 font-semibold text-[#F8FAFC]/90 drop-shadow sm:text-lg">{t("fish.sub")}</p>
-                {streak && <p className="mx-auto mt-3 w-fit rounded-full bg-slate-900/35 px-4 py-1.5 text-sm font-bold text-amber-200 backdrop-blur">⛵ {t("streak.tip").replace("{n}", String(streak.count))}</p>}
+                <h1 className="on-sea font-display text-4xl font-black sm:text-6xl">{t("fish.title")}</h1>
+                <p className="on-sea-sub mt-2 font-semibold sm:text-lg">{t("fish.sub")}</p>
+                {streak && <p className="mx-auto mt-3 w-fit rounded-sm border-2 border-black bg-buoy px-4 py-1.5 text-sm font-black text-ink shadow-[3px_3px_0_#000]"><Icon n="sail" /> {t("streak.tip").replace("{n}", String(streak.count))}</p>}
               </motion.header>
             )}
           </AnimatePresence>
@@ -145,33 +171,33 @@ export default function Home() {
 
           <AnimatePresence>
             {bite && (
-              <motion.p key="bite" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0 }} className="absolute left-1/2 top-[30vh] z-20 -translate-x-1/2 rounded-full bg-amber-500 px-6 py-2 text-xl font-black text-white shadow-xl">
-                🎣 {t("fish.biting")}
+              <motion.p key="bite" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1, transition: { duration: 0.16, ease: (p: number) => Math.floor(p * 4) / 4 } }} exit={{ opacity: 0 }} className="absolute left-1/2 top-[30vh] z-20 -translate-x-1/2 rounded-sm border-3 border-black bg-coral px-6 py-2 text-xl font-black text-ink shadow-[4px_4px_0_#000]">
+                <Icon n="rod" /> {t("fish.biting")}
               </motion.p>
             )}
           </AnimatePresence>
           {phase === "fishing" && pose === "reel" && (
-            <p className="absolute left-1/2 top-[38vh] z-20 -translate-x-1/2 rounded-full bg-slate-900/40 px-4 py-1 text-sm font-bold text-white backdrop-blur">{t("fish.reeling")}</p>
+            <p className="absolute left-1/2 top-[38vh] z-20 -translate-x-1/2 whitespace-nowrap rounded-sm border-2 border-black bg-white px-4 py-1 text-sm font-black text-ink shadow-[3px_3px_0_#000]">{t("fish.reeling")}</p>
           )}
 
           {phase === "idle" && (
             <div className="absolute inset-x-0 bottom-[8vh] z-20 flex flex-col items-center gap-3">
-              <button onClick={startFishing} className="animate-glow rounded-full border-4 border-white/80 bg-gradient-to-b from-amber-400 to-amber-600 px-10 py-4 text-xl font-black text-white shadow-[0_8px_0_#92400E] transition hover:scale-105 active:translate-y-1 sm:text-2xl">
-                🎣 {t("fish.cast")}
+              <button onClick={startFishing} className="nb-press animate-glow rounded-sm border-4 border-black bg-buoy px-10 py-4 text-xl font-black text-ink shadow-[4px_4px_0_#000] sm:text-2xl">
+                <Icon n="rod" /> {t("fish.cast")}
               </button>
-              <button onClick={skip} className="text-sm font-semibold text-white/90 underline underline-offset-4">{t("fish.skip")}</button>
+              <button onClick={skip} className="on-sea-sub min-h-11 px-3 text-sm font-bold underline underline-offset-4">{t("fish.skip")}</button>
             </div>
           )}
 
           {/* cá được kéo lên, xoay ngang, chữ nổi bật */}
           <AnimatePresence>
             {phase === "caught" && daily && (
-              <motion.div key="caught" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-900/30 p-4 backdrop-blur-[2px]" exit={{ opacity: 0 }}>
+              <motion.div key="caught" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-ink/30 p-4" exit={{ opacity: 0 }}>
                 <FishCard data={daily} />
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  <button onClick={accept} className="rounded-full bg-amber-500 px-7 py-3 font-black text-white shadow-lg hover:bg-amber-600">✨ {t("fish.accept")}</button>
-                  <button onClick={() => { lsSet(storeKey || "x", { date: todayKey(), data: daily }); navigate(`/dictionary?id=${encodeURIComponent(daily.idiom.id)}`); }} className="rounded-full bg-white px-6 py-3 font-bold text-sea-800 shadow">
-                    🔎 {t("fish.detail")}
+                  <button onClick={accept} className="nb-press rounded-sm border-3 border-black bg-coral px-7 py-3 font-black text-ink shadow-[4px_4px_0_#000]"><Icon n="sparkles" /> {t("fish.accept")}</button>
+                  <button onClick={() => { lsSet(storeKey || "x", { date: todayKey(), data: daily }); navigate(`/dictionary?id=${encodeURIComponent(daily.idiom.id)}`); }} className="nb-press rounded-sm border-3 border-black bg-white px-6 py-3 font-black text-ink shadow-[4px_4px_0_#000]">
+                    <Icon n="search" /> {t("fish.detail")}
                   </button>
                 </div>
               </motion.div>
@@ -181,18 +207,8 @@ export default function Home() {
           {/* sóng lớn trào qua màn hình */}
           <AnimatePresence>
             {phase === "wave" && (
-              <motion.div key="wave" className="absolute inset-y-0 z-40 w-[260vw]" initial={{ x: "-260vw" }} animate={{ x: "100vw" }} transition={{ duration: 1.1, ease: [0.45, 0.05, 0.55, 0.95] }}>
-                <svg viewBox="0 0 2600 800" preserveAspectRatio="none" className="h-full w-full">
-                  <defs>
-                    <linearGradient id="bigwave" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0" stopColor="#0C4A6E" />
-                      <stop offset=".7" stopColor="#0369A1" />
-                      <stop offset="1" stopColor="#38BDF8" />
-                    </linearGradient>
-                  </defs>
-                  <path d="M0 800 V200 C500 120 900 260 1400 160 C1800 80 2100 40 2400 120 C2520 160 2560 260 2480 340 C2440 380 2560 420 2600 400 V800 Z" fill="url(#bigwave)" />
-                  <path d="M2380 130 C2500 170 2540 260 2470 330" stroke="#fff" strokeWidth="18" fill="none" opacity=".8" strokeLinecap="round" />
-                </svg>
+              <motion.div key="wave" className="absolute inset-y-0 z-40 w-[260vw]" initial={{ x: "-260vw" }} animate={{ x: "100vw" }} transition={{ duration: 1.1, ease: (p: number) => Math.floor(p * 22) / 22 }}>
+                <BigPixelWave />
               </motion.div>
             )}
           </AnimatePresence>
@@ -201,11 +217,11 @@ export default function Home() {
 
       {/* ===================== KHU HỌC ===================== */}
       {phase === "learn" && (
-        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="mx-auto max-w-6xl space-y-8 px-4 pb-28 pt-10">
+        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: (p: number) => Math.floor(p * 5) / 5 }} className="mx-auto max-w-6xl space-y-8 px-4 pb-28 pt-10">
           <section className="text-center">
-            <h1 className="font-display text-4xl font-black text-[#F8FAFC] drop-shadow-[0_4px_14px_rgba(12,74,110,.6)] sm:text-5xl">{t("home.hero")}</h1>
-            <p className="mx-auto mt-2 max-w-xl font-medium text-[#F8FAFC]/90 drop-shadow">{t("home.heroSub")}</p>
-            {streak && <p className="mx-auto mt-3 w-fit rounded-full bg-slate-900/35 px-4 py-1.5 text-sm font-bold text-amber-200 backdrop-blur">⛵ {t("streak.tip").replace("{n}", String(streak.count))}</p>}
+            <h1 className="on-sea font-display text-4xl font-black sm:text-5xl">{t("home.hero")}</h1>
+            <p className="on-sea-sub mx-auto mt-2 max-w-xl font-semibold">{t("home.heroSub")}</p>
+            {streak && <p className="mx-auto mt-3 w-fit rounded-sm border-2 border-black bg-buoy px-4 py-1.5 text-sm font-black text-ink shadow-[3px_3px_0_#000]"><Icon n="sail" /> {t("streak.tip").replace("{n}", String(streak.count))}</p>}
             <div className="mx-auto mt-6 max-w-2xl text-left">
               <SearchBox
                 onSubmit={(q) => navigate(`/dictionary?q=${encodeURIComponent(q)}`)}
@@ -214,10 +230,10 @@ export default function Home() {
             </div>
           </section>
 
-          <section className="glass rounded-[2rem] p-5 sm:p-7">
+          <section className="glass rounded-sm p-5 sm:p-7">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xl font-black text-sea-900">🎣 {t("home.today")}</h2>
-              <button onClick={() => { setDaily(null); setPhase("idle"); }} className="rounded-full bg-sea-100 px-3 py-1.5 text-xs font-bold text-sea-800 hover:bg-sea-200">{t("home.replay")}</button>
+              <h2 className="text-xl font-black text-ink"><Icon n="rod" /> {t("home.today")}</h2>
+              <button onClick={() => { setDaily(null); setPhase("idle"); }} className="nb-press min-h-9 rounded-sm border-2 border-black bg-buoy px-3 py-1.5 text-xs font-black text-ink shadow-[3px_3px_0_#000]">{t("home.replay")}</button>
             </div>
             {daily ? (
               <button onClick={() => navigate(`/dictionary?id=${encodeURIComponent(daily.idiom.id)}`)} className="block w-full">
@@ -225,38 +241,38 @@ export default function Home() {
               </button>
             ) : (
               <div className="py-4 text-center">
-                <button onClick={() => setPhase("idle")} className="rounded-full bg-amber-500 px-6 py-3 font-black text-white shadow-lg">🎣 {t("fish.cast")}</button>
+                <button onClick={() => setPhase("idle")} className="nb-press rounded-sm border-3 border-black bg-coral px-6 py-3 font-black text-ink shadow-[4px_4px_0_#000]"><Icon n="rod" /> {t("fish.cast")}</button>
               </div>
             )}
           </section>
 
           <section>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-xl font-black text-[#F8FAFC] drop-shadow">🐚 {t("home.random")}</h2>
-              <button onClick={loadCards} className="rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-sea-800 shadow">↻ {t("home.more")}</button>
+              <h2 className="on-sea text-xl font-black"><Icon n="shell" /> {t("home.random")}</h2>
+              <button onClick={loadCards} className="nb-press min-h-9 rounded-sm border-2 border-black bg-white px-3 py-1.5 text-xs font-black text-ink shadow-[3px_3px_0_#000]"><Icon n="reload" /> {t("home.more")}</button>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {cards === null
-                ? Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton h-36 rounded-3xl" />)
-                : cards.map((c) => (
-                    <button key={c.id} onClick={() => navigate(`/dictionary?id=${encodeURIComponent(c.id)}`)} className="water-card wave-hover group rounded-3xl p-5 text-left">
+                ? Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton h-36 rounded-sm" />)
+                : cards.map((c, ci) => (
+                    <button key={c.id} onClick={() => navigate(`/dictionary?id=${encodeURIComponent(c.id)}`)} className={`water-card nb-press group rounded-sm p-5 text-left ${CARD_TONES[ci % CARD_TONES.length]}`}>
                       <div className="flex items-start justify-between gap-2">
-                        <p className="font-han text-3xl font-black tracking-widest text-sea-900 group-hover:text-amber-600">{c.hanzi}</p>
-                        {hskLabel(c.hsk_level) && <span className="rounded-lg bg-sea-100 px-2 py-0.5 text-[11px] font-bold text-sea-700">{hskLabel(c.hsk_level)}</span>}
+                        <p className="font-han text-3xl font-black tracking-widest text-ink group-hover:text-deep">{c.hanzi}</p>
+                        {hskLabel(c.hsk_level) && <span className="rounded-sm border-2 border-black bg-white px-2 py-0.5 text-[11px] font-black text-ink">{hskLabel(c.hsk_level)}</span>}
                       </div>
-                      <p className="mt-1 font-semibold text-sea-600">{c.pinyin}</p>
-                      <p className={`mt-2 line-clamp-2 text-sm text-sea-800/85 ${zh ? "font-han" : ""}`}>{zh ? c.meaning_cn || c.meaning_vn : c.meaning_vn || c.meaning_cn}</p>
+                      <p className="mt-1 font-bold text-deep">{c.pinyin}</p>
+                      <p className={`mt-2 line-clamp-2 text-sm text-ink/85 ${zh ? "font-han" : ""}`}>{zh ? c.meaning_cn || c.meaning_vn : c.meaning_vn || c.meaning_cn}</p>
                     </button>
                   ))}
             </div>
           </section>
 
           <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURES.map((f) => (
-              <button key={f.href} onClick={() => navigate(f.href)} className="water-card wave-hover flex flex-col items-start gap-2 rounded-3xl p-5 text-left">
-                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-sea-100 text-2xl">{f.icon}</span>
-                <p className="text-lg font-black text-sea-900">{t(f.title)}</p>
-                <p className="text-sm text-sea-700">{t(f.desc)}</p>
+            {FEATURES.map((f, fi) => (
+              <button key={f.href} onClick={() => navigate(f.href)} className="water-card nb-press flex flex-col items-start gap-2 rounded-sm p-5 text-left">
+                <span className={`grid h-12 w-12 place-items-center rounded-sm border-3 border-black text-2xl text-ink shadow-[3px_3px_0_#000] ${ICON_TONES[fi % ICON_TONES.length]}`}><Icon n={f.icon} /></span>
+                <p className="text-lg font-black text-ink">{t(f.title)}</p>
+                <p className="text-sm text-ink/80">{t(f.desc)}</p>
               </button>
             ))}
           </section>

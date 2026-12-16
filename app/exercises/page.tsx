@@ -13,6 +13,7 @@ import FisherAvatar from "@/components/ocean/FisherAvatar";
 import SearchBox from "@/components/dict/SearchBox";
 import ExerciseExplanation from "@/components/ExerciseExplanation";
 
+import { Icon } from "@/components/pixel/Pixel";
 type Picked = Pick<IdiomLite, "id" | "hanzi" | "pinyin">;
 
 /* ============================ DẠNG 1: ĐIỀN CHỮ ============================ */
@@ -30,13 +31,13 @@ function FillItem({ q, n, value, checked, onChange, onCheck }: { q: FillQ; n: nu
     onChange(v);
   };
   return (
-    <div className={`rounded-3xl bg-white/85 p-4 ring-2 transition ${checked ? (ok ? "ring-emerald-300" : "ring-red-300") : "ring-sea-100"}`}>
+    <div className={`rounded-sm bg-white p-4 ring-2 transition border-3 border-black ${checked ? (ok ? "ring-black" : "ring-black") : "ring-black"}`}>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-sea-600 text-xs font-bold text-white">{n}</span>
+        <span className="grid h-7 w-7 place-items-center rounded-sm bg-sea-600 text-xs font-bold text-ink">{n}</span>
         <div className="flex gap-1.5">
           {chars.map((c, k) => {
             const bi = q.blanks.indexOf(k);
-            if (bi === -1) return <span key={k} className="font-han grid h-12 w-12 place-items-center rounded-xl bg-sea-50 text-2xl font-bold text-sea-900">{c}</span>;
+            if (bi === -1) return <span key={k} className="font-han grid h-12 w-12 place-items-center rounded-sm bg-sea-50 text-2xl font-bold text-sea-900">{c}</span>;
             return (
               <input
                 key={k}
@@ -49,7 +50,7 @@ function FillItem({ q, n, value, checked, onChange, onCheck }: { q: FillQ; n: nu
                   onChange(v);
                 }}
                 aria-label={`Chữ thứ ${k + 1}`}
-                className={`font-han h-12 w-12 rounded-xl border-2 border-dashed text-center text-2xl font-bold outline-none ${checked ? (value[bi] === c ? "border-emerald-400 bg-emerald-50 text-emerald-700" : "border-red-400 bg-red-50 text-red-600") : "border-coral bg-white text-coral focus:ring-4 focus:ring-coral/20"}`}
+                className={`font-han h-12 w-12 rounded-sm border-2 border-dashed text-center text-2xl font-bold outline-none ${checked ? (value[bi] === c ? "border-emerald-400 bg-emerald-50 text-emerald-700" : "border-red-400 bg-red-50 text-red-700") : "border-coral bg-white text-[#C2410C] focus:border-primary focus:shadow-[3px_3px_0_#1E90FF]"}`}
               />
             );
           })}
@@ -57,12 +58,12 @@ function FillItem({ q, n, value, checked, onChange, onCheck }: { q: FillQ; n: nu
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {q.options.map((o, k) => (
-          <button key={k} disabled={checked} onClick={() => put(o)} className="font-han h-10 min-w-10 rounded-xl bg-sea-100 px-2 text-lg font-bold text-sea-800 transition hover:bg-sea-200 disabled:opacity-50">
+          <button key={k} disabled={checked} onClick={() => put(o)} className="nb-press shadow-[3px_3px_0_#000] font-han h-10 min-w-10 rounded-sm bg-sea-100 px-2 text-lg font-bold text-sea-800 transition hover:bg-sea-200 disabled:opacity-50 border-2 border-black">
             {o}
           </button>
         ))}
-        <button onClick={() => onChange(q.blanks.map(() => ""))} disabled={checked} className="rounded-xl px-2 text-sm text-sea-600 disabled:opacity-40">🧽</button>
-        <button onClick={onCheck} disabled={checked || value.some((v) => !v)} className="ml-auto rounded-full bg-sea-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">
+        <button onClick={() => onChange(q.blanks.map(() => ""))} disabled={checked} className="rounded-sm px-2 text-sm text-deep disabled:opacity-40"><Icon n="eraser" /></button>
+        <button onClick={onCheck} disabled={checked || value.some((v) => !v)} className="nb-press shadow-[3px_3px_0_#000] ml-auto rounded-sm bg-sea-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40 border-2 border-black">
           {t("ex.check")}
         </button>
       </div>
@@ -84,16 +85,16 @@ function DescItem({ q, n, state, onState }: { q: DescQ; n: number; state: { valu
   };
   const wrongNow = !done && tries > 0;
   return (
-    <div className={`rounded-3xl bg-white/85 p-4 ring-2 ${done === "ok" ? "ring-emerald-300" : done === "fail" ? "ring-red-300" : wrongNow ? "ring-amber-300" : "ring-sea-100"}`}>
+    <div className={`rounded-sm bg-white p-4 ring-2 border-3 border-black ${done === "ok" ? "ring-black" : done === "fail" ? "ring-black" : wrongNow ? "ring-black" : "ring-black"}`}>
       <div className="flex gap-2">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sea-600 text-xs font-bold text-white">{n}</span>
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-sm bg-sea-600 text-xs font-bold text-ink">{n}</span>
         <div className="min-w-0 flex-1">
-          <p className="font-han text-lg leading-relaxed text-sea-900">📖 {q.desc_zh || q.desc_vi}</p>
+          <p className="font-han text-lg leading-relaxed text-sea-900"><Icon n="book" /> {q.desc_zh || q.desc_vi}</p>
           {lang !== "zh" && q.desc_zh && q.desc_vi && (
             showVi ? (
               <p className="mt-1 text-sm italic text-sea-700">→ {q.desc_vi}</p>
             ) : (
-              <button onClick={() => setShowVi(true)} className="mt-1 text-xs font-semibold text-sea-600 underline underline-offset-2">{t("ex.showVi")}</button>
+              <button onClick={() => setShowVi(true)} className="mt-1 text-xs font-semibold text-deep underline underline-offset-2">{t("ex.showVi")}</button>
             )
           )}
         </div>
@@ -106,18 +107,18 @@ function DescItem({ q, n, state, onState }: { q: DescQ; n: number; state: { valu
           placeholder={t("ex.descPh")}
           maxLength={12}
           aria-label={t("ex.descPh")}
-          className="font-han min-w-0 flex-1 rounded-2xl border-2 border-dashed border-coral bg-white px-4 py-2.5 text-xl font-bold tracking-widest text-sea-900 outline-none focus:ring-4 focus:ring-coral/20 disabled:border-solid disabled:border-sea-200 sm:max-w-xs"
+          className="font-han min-w-0 flex-1 rounded-sm border-2 border-dashed border-coral bg-white px-4 py-2.5 text-xl font-bold tracking-widest text-sea-900 outline-none focus:border-primary focus:shadow-[3px_3px_0_#1E90FF] disabled:border-solid disabled:border-black sm:max-w-xs"
         />
-        <button disabled={!!done || !value.trim()} className="rounded-full bg-sea-700 px-5 py-2 text-sm font-bold text-white disabled:opacity-40">{t("ex.check")}</button>
+        <button disabled={!!done || !value.trim()} className="nb-press shadow-[3px_3px_0_#000] rounded-sm bg-sea-700 px-5 py-2 text-sm font-bold text-white disabled:opacity-40 border-2 border-black">{t("ex.check")}</button>
         {wrongNow && (
-          <button type="button" onClick={() => onState({ ...state, done: "fail" })} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-red-600 ring-1 ring-red-200">
+          <button type="button" onClick={() => onState({ ...state, done: "fail" })} className="nb-press shadow-[3px_3px_0_#000] rounded-sm bg-white px-4 py-2 text-sm font-semibold text-red-700 border-2 border-black">
             {t("ex.reveal")}
           </button>
         )}
       </form>
       {wrongNow && (
-        <p className="animate-shake ml-9 mt-2 text-sm font-semibold text-red-600">
-          ❌ {t("ex.wrong")} — {t("ex.needChars")} {[...q.hanzi].length} {t("ex.chars")} “{[...q.hanzi][0]}…”
+        <p className="animate-shake ml-9 mt-2 text-sm font-semibold text-red-700">
+          <Icon n="close" /> {t("ex.wrong")} — {t("ex.needChars")} {[...q.hanzi].length} {t("ex.chars")} “{[...q.hanzi][0]}…”
         </p>
       )}
       {done && (
@@ -130,15 +131,15 @@ function DescItem({ q, n, state, onState }: { q: DescQ; n: number; state: { valu
             explanationZh={q.meaning_cn}
             extraVi={
               q.example ? (
-                <p className="mt-2 border-t border-sea-100 pt-2 text-sm text-sea-800">
+                <p className="mt-2 border-t border-black pt-2 text-sm text-sea-800">
                   <b>{t("ex.example")}:</b> “<span className="font-han">{q.example}</span>”
-                  {q.example_vi && <span className="block italic text-sea-700/80">→ {q.example_vi}</span>}
+                  {q.example_vi && <span className="block italic text-deep">→ {q.example_vi}</span>}
                 </p>
               ) : null
             }
             extraZh={
               q.example ? (
-                <p className="font-han mt-2 border-t border-sea-100 pt-2 text-sm text-sea-800">
+                <p className="font-han mt-2 border-t border-black pt-2 text-sm text-sea-800">
                   <b>{t("ex.example")}：</b>{q.example}
                 </p>
               ) : null
@@ -168,8 +169,8 @@ function DragSection({ qs, answers, checked, onChange, onCheck }: { qs: DragQ[];
 
   return (
     <div>
-      <p className="mb-3 text-xs font-semibold text-sea-600">👆 {t("ex.dragHint")}</p>
-      <div className="sticky top-20 z-10 mb-4 flex flex-wrap gap-2 rounded-3xl bg-sea-50/95 p-3 ring-1 ring-sea-200 backdrop-blur">
+      <p className="mb-3 text-xs font-semibold text-deep"><Icon n="pointer" /> {t("ex.dragHint")}</p>
+      <div className="sticky top-20 z-10 mb-4 flex flex-wrap gap-2 rounded-sm border-3 border-black bg-sand p-3 shadow-[4px_4px_0_#000]">
         {pool.map((w) => (
           <button
             key={w}
@@ -177,7 +178,7 @@ function DragSection({ qs, answers, checked, onChange, onCheck }: { qs: DragQ[];
             onDragStart={(e) => e.dataTransfer.setData("text/plain", w)}
             onClick={() => !checked && !used.has(w) && setSel(sel === w ? null : w)}
             disabled={checked || used.has(w)}
-            className={`font-han wave-hover cursor-grab rounded-2xl px-4 py-2 text-lg font-bold shadow transition active:cursor-grabbing disabled:cursor-default disabled:opacity-30 ${sel === w ? "bg-coral text-white ring-4 ring-coral/30" : "bg-white text-sea-800 ring-1 ring-sea-200"}`}
+            className={`font-han nb-press cursor-grab rounded-sm px-4 py-2 text-lg font-bold shadow transition active:cursor-grabbing disabled:cursor-default disabled:opacity-30 ${sel === w ? "bg-coral text-ink border-3 border-black" : "bg-white text-sea-800 ring-2 ring-black"}`}
           >
             {w}
           </button>
@@ -189,9 +190,9 @@ function DragSection({ qs, answers, checked, onChange, onCheck }: { qs: DragQ[];
           const ok = checked && a === q.hanzi;
           const [before, ...rest] = q.sentence.split(BLANK);
           return (
-            <li key={q.id} className={`rounded-3xl bg-white/85 p-4 ring-2 ${checked ? (ok ? "ring-emerald-300" : "ring-red-300") : "ring-sea-100"}`}>
+            <li key={q.id} className={`rounded-sm bg-white p-4 ring-2 border-3 border-black ${checked ? (ok ? "ring-black" : "ring-black") : "ring-black"}`}>
               <div className="flex gap-2">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sea-600 text-xs font-bold text-white">{n + 1}</span>
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-sm bg-sea-600 text-xs font-bold text-ink">{n + 1}</span>
                 <p className="font-han text-lg leading-[2.6rem] text-sea-900">
                   {before}
                   <span
@@ -201,7 +202,7 @@ function DragSection({ qs, answers, checked, onChange, onCheck }: { qs: DragQ[];
                       if (sel) drop(q.id, sel);
                       else if (a && !checked) { const next = { ...answers }; delete next[q.id]; onChange(next); }
                     }}
-                    className={`mx-1 inline-flex min-w-28 cursor-pointer items-center justify-center rounded-xl border-2 border-dashed px-2 align-middle text-lg font-bold leading-9 ${a ? (checked ? (ok ? "border-emerald-400 bg-emerald-50 text-emerald-700" : "border-red-400 bg-red-50 text-red-600") : "border-coral bg-coral/10 text-coral") : sel ? "animate-pulse border-coral bg-coral/5" : "border-sea-300 bg-sea-50 text-sea-400"}`}
+                    className={`mx-1 inline-flex min-w-28 cursor-pointer items-center justify-center rounded-sm border-2 border-dashed px-2 align-middle text-lg font-bold leading-9 ${a ? (checked ? (ok ? "border-emerald-400 bg-emerald-50 text-emerald-700" : "border-red-400 bg-red-50 text-red-700") : "border-coral bg-coral/10 text-[#C2410C]") : sel ? "animate-pulse border-coral bg-coral/5" : "border-black bg-sea-50 text-sea-400"}`}
                   >
                     {a || "＿＿＿＿"}
                   </span>
@@ -222,7 +223,7 @@ function DragSection({ qs, answers, checked, onChange, onCheck }: { qs: DragQ[];
           );
         })}
       </ol>
-      <button onClick={onCheck} disabled={checked || Object.keys(answers).length === 0} className="mt-4 rounded-full bg-sea-700 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40">
+      <button onClick={onCheck} disabled={checked || Object.keys(answers).length === 0} className="nb-press shadow-[3px_3px_0_#000] mt-4 rounded-sm bg-sea-700 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40 border-2 border-black">
         {t("ex.checkAll")}
       </button>
     </div>
@@ -236,12 +237,12 @@ function TfItem({ q, n, value, onPick }: { q: TfQ; n: number; value: boolean | u
   const ok = answered && value === q.correct;
   const parts = q.sentence.split(q.hanzi);
   return (
-    <div className={`rounded-3xl bg-white/85 p-4 ring-2 ${answered ? (ok ? "ring-emerald-300" : "ring-red-300") : "ring-sea-100"}`}>
+    <div className={`rounded-sm bg-white p-4 ring-2 border-3 border-black ${answered ? (ok ? "ring-black" : "ring-black") : "ring-black"}`}>
       <div className="flex gap-2">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sea-600 text-xs font-bold text-white">{n}</span>
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-sm bg-sea-600 text-xs font-bold text-ink">{n}</span>
         <p className="font-han text-lg leading-relaxed text-sea-900">
           {parts.map((p, k) => (
-            <span key={k}>{p}{k < parts.length - 1 && <b className="text-coral underline decoration-wavy underline-offset-4">{q.hanzi}</b>}</span>
+            <span key={k}>{p}{k < parts.length - 1 && <b className="text-[#C2410C] underline decoration-wavy underline-offset-4">{q.hanzi}</b>}</span>
           ))}
         </p>
       </div>
@@ -251,15 +252,15 @@ function TfItem({ q, n, value, onPick }: { q: TfQ; n: number; value: boolean | u
             key={String(v)}
             disabled={answered}
             onClick={() => onPick(v)}
-            className={`flex-1 rounded-2xl py-2.5 text-sm font-black tracking-wider transition sm:flex-none sm:px-8 ${
+            className={`flex-1 rounded-sm py-2.5 text-sm font-black tracking-wider transition sm:flex-none sm:px-8 ${
               answered && value === v
-                ? ok ? "bg-emerald-500 text-white" : "bg-red-500 text-white"
+                ? ok ? "bg-emerald-500 text-ink" : "bg-red-500 text-ink"
                 : answered && q.correct === v
-                  ? "bg-emerald-100 text-emerald-700 ring-2 ring-emerald-400"
-                  : v ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100" : "bg-red-50 text-red-600 ring-1 ring-red-200 hover:bg-red-100"
+                  ? "bg-emerald-100 text-emerald-700 ring-2 ring-black"
+                  : v ? "bg-emerald-50 text-emerald-700 ring-2 ring-black hover:bg-emerald-100" : "bg-red-50 text-red-700 ring-2 ring-black hover:bg-red-100"
             }`}
           >
-            {v ? `✔ ${t("ex.true")}` : `✘ ${t("ex.false")}`}
+            {v ? <><Icon n="check" /> {t("ex.true")}</> : <><Icon n="close" /> {t("ex.false")}</>}
           </button>
         ))}
       </div>
@@ -383,11 +384,11 @@ function ExercisesInner() {
           <button
             key={s}
             onClick={() => { if (source === s) return; setSource(s); setSelected([]); setFlash(null); }}
-            className={`wave-hover relative overflow-hidden rounded-[1.75rem] p-5 text-left transition ${source === s ? "bg-gradient-to-br from-sea-600 to-cyan-500 text-white shadow-xl ring-4 ring-coral/40" : "water-card text-sea-800"}`}
+            className={`nb-press relative overflow-hidden rounded-sm p-5 text-left transition ${source === s ? "bg-sea-600 text-ink shadow-xl border-3 border-black" : "water-card text-sea-800"}`}
           >
             <Bubbles count={5} className="opacity-60" />
             <div className="relative flex items-center gap-3">
-              {s === "flash" ? <RealFish className="h-10 w-20" body={["#93C5FD", "#1D4ED8"]} /> : <span className="h-12 w-12 overflow-hidden rounded-full"><FisherAvatar className="h-full w-full" /></span>}
+              {s === "flash" ? <RealFish className="h-10 w-20" body={["#93C5FD", "#1D4ED8"]} /> : <span className="h-12 w-12 overflow-hidden rounded-sm"><FisherAvatar className="h-full w-full" /></span>}
               <p className="text-lg font-black leading-snug">{s === "flash" ? t("ex.fromFlash") : t("ex.fromPick")}</p>
             </div>
           </button>
@@ -395,7 +396,7 @@ function ExercisesInner() {
       </div>
 
       {source && (
-        <section className="glass animate-pop mt-5 rounded-[2rem] p-5">
+        <section className="glass animate-pop mt-5 rounded-sm p-5">
           {source === "pick" && (
             <div className="mb-4">
               <SearchBox
@@ -409,7 +410,7 @@ function ExercisesInner() {
               />
             </div>
           )}
-          {source === "flash" && flash === null && <div className="skeleton h-12 rounded-2xl" />}
+          {source === "flash" && flash === null && <div className="skeleton h-12 rounded-sm" />}
           {source === "flash" && flash?.length === 0 && <p className="text-sm text-sea-700">{t("ex.emptyFlash")}</p>}
           {source === "flash" && !!flash?.length && (
             <div className="mb-3 flex flex-wrap gap-2">
@@ -419,9 +420,9 @@ function ExercisesInner() {
                   <button
                     key={f.id}
                     onClick={() => setSelected((xs) => (on ? xs.filter((x) => x.id !== f.id) : xs.length >= 15 ? xs : [...xs, f]))}
-                    className={`font-han rounded-full px-3 py-1.5 text-base font-bold ring-1 transition ${on ? "bg-sea-600 text-white ring-sea-600" : "bg-white text-sea-700 ring-sea-200"}`}
+                    className={`font-han rounded-sm px-3 py-1.5 text-base font-bold ring-2 transition ${on ? "bg-sea-600 text-ink ring-black" : "bg-white text-sea-700 ring-black"}`}
                   >
-                    {on ? "✓ " : ""}{f.hanzi}
+                    {on ? <><Icon n="check" /> </> : ""}{f.hanzi}
                   </button>
                 );
               })}
@@ -430,12 +431,12 @@ function ExercisesInner() {
           {source === "pick" && (
             <div className="mb-3 flex min-h-10 flex-wrap gap-2">
               {selected.map((s) => (
-                <span key={s.id} className="font-han flex items-center gap-1 rounded-full bg-sea-600 py-1.5 pl-3 pr-1.5 text-base font-bold text-white">
+                <span key={s.id} className="font-han flex items-center gap-1 rounded-sm bg-sea-600 py-1.5 pl-3 pr-1.5 text-base font-bold text-ink border-2 border-black">
                   {s.hanzi}
-                  <button onClick={() => setSelected((xs) => xs.filter((x) => x.id !== s.id))} className="grid h-5 w-5 place-items-center rounded-full bg-white/25 text-xs">×</button>
+                  <button onClick={() => setSelected((xs) => xs.filter((x) => x.id !== s.id))} className="grid h-5 w-5 place-items-center rounded-sm bg-white text-xs">×</button>
                 </span>
               ))}
-              {!selected.length && <span className="text-sm text-sea-700/70">{t("ex.pickPh")}</span>}
+              {!selected.length && <span className="text-sm text-deep">{t("ex.pickPh")}</span>}
             </div>
           )}
           <div className="flex flex-wrap items-center gap-3">
@@ -443,14 +444,14 @@ function ExercisesInner() {
             <button
               onClick={generate}
               disabled={busy || !selected.length}
-              className="wave-hover ml-auto flex items-center gap-2 rounded-full bg-gradient-to-r from-sea-600 via-sea-500 to-cyan-400 px-7 py-3.5 font-black text-white shadow-lg disabled:opacity-50"
+              className="nb-press ml-auto flex items-center gap-2 rounded-sm bg-sea-600 px-7 py-3.5 font-black text-ink shadow-lg disabled:opacity-50 border-2 border-black"
             >
               {busy ? (
                 <>
-                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" /> {t("ex.generating")}
+                  <span className="h-5 w-5 animate-spin rounded-sm border-2 border-black border-t-transparent" /> {t("ex.generating")}
                 </>
               ) : (
-                <>🌊 {t("ex.generate")}</>
+                <><Icon n="waves" /> {t("ex.generate")}</>
               )}
             </button>
           </div>
@@ -460,28 +461,28 @@ function ExercisesInner() {
       {set && (
         <div id="workspace" className="mt-8 scroll-mt-24 space-y-8">
           {/* Thanh tiến độ & điểm */}
-          <div className="glass sticky top-[4.6rem] z-20 rounded-3xl p-4">
+          <div className="glass sticky top-[4.6rem] z-20 rounded-sm p-4">
             <div className="flex flex-wrap items-center gap-3">
               <p className="font-black text-sea-800">
-                🏆 {t("ex.score")}: <span className="text-coral">{correct}</span>/{total}
+                <Icon n="trophy" /> {t("ex.score")}: <span className="text-[#C2410C]">{correct}</span>/{total}
               </p>
-              {set.source !== "ai" && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{set.source === "local" ? t("ex.srcLocal") : t("ex.srcMixed")}</span>}
-              {set.source === "ai" && <span className="ai-badge rounded-full px-2 py-0.5 text-[11px] font-bold">✨ AI</span>}
+              {set.source !== "ai" && <span className="rounded-sm bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 border-2 border-black">{set.source === "local" ? t("ex.srcLocal") : t("ex.srcMixed")}</span>}
+              {set.source === "ai" && <span className="ai-badge rounded-sm px-2 py-0.5 text-[11px] font-bold"><Icon n="sparkles" /> AI</span>}
               <div className="ml-auto flex flex-wrap gap-1.5">
-                <button onClick={resetAnswers} className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-sea-700 ring-1 ring-sea-200">↺ {t("ex.reset")}</button>
-                <button onClick={generate} disabled={busy} className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-sea-700 ring-1 ring-sea-200 disabled:opacity-50">🔁 {t("ex.regen")}</button>
-                <button onClick={async () => { if (await copyText(sheetText(false))) toast(t("toast.copied")); }} className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-sea-700 ring-1 ring-sea-200">📋 {t("ex.copy")}</button>
-                <button onClick={() => downloadText("ket-qua-bai-tap.txt", sheetText(true))} className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-sea-700 ring-1 ring-sea-200">⬇️ {t("ex.download")}</button>
+                <button onClick={resetAnswers} className="nb-press shadow-[3px_3px_0_#000] rounded-sm bg-white px-3 py-1.5 text-xs font-semibold text-sea-700 border-2 border-black"><Icon n="repeat" /> {t("ex.reset")}</button>
+                <button onClick={generate} disabled={busy} className="nb-press shadow-[3px_3px_0_#000] rounded-sm bg-white px-3 py-1.5 text-xs font-semibold text-sea-700 disabled:opacity-50 border-2 border-black"><Icon n="repeat" /> {t("ex.regen")}</button>
+                <button onClick={async () => { if (await copyText(sheetText(false))) toast(t("toast.copied")); }} className="nb-press shadow-[3px_3px_0_#000] rounded-sm bg-white px-3 py-1.5 text-xs font-semibold text-sea-700 border-2 border-black"><Icon n="copy" /> {t("ex.copy")}</button>
+                <button onClick={() => downloadText("ket-qua-bai-tap.txt", sheetText(true))} className="nb-press shadow-[3px_3px_0_#000] rounded-sm bg-white px-3 py-1.5 text-xs font-semibold text-sea-700 border-2 border-black"><Icon n="download" /> {t("ex.download")}</button>
               </div>
             </div>
-            <div className="mt-3 h-3 overflow-hidden rounded-full bg-sea-100">
-              <div className="ocean-gradient h-full rounded-full transition-all duration-500" style={{ width: `${total ? (answered / total) * 100 : 0}%` }} />
+            <div className="mt-3 h-4 overflow-hidden rounded-sm border-2 border-black bg-white">
+              <div className="h-full border-r-2 border-black bg-kelp transition-all duration-150" style={{ width: `${total ? (answered / total) * 100 : 0}%` }} />
             </div>
-            {done && <p className="animate-pop mt-2 text-center font-black text-emerald-600">🎉 {t("ex.done")} {Math.round((correct / total) * 100)}%</p>}
+            {done && <p className="animate-pop mt-2 text-center font-black text-emerald-700"><Icon n="party" /> {t("ex.done")} {Math.round((correct / total) * 100)}%</p>}
           </div>
 
           <section>
-            <h2 className="on-sea mb-3 text-xl font-black">✏️ {t("ex.fill")}</h2>
+            <h2 className="on-sea mb-3 text-xl font-black"><Icon n="pencil" /> {t("ex.fill")}</h2>
             <div className="space-y-3">
               {set.fill.map((q, k) => (
                 <FillItem
@@ -502,7 +503,7 @@ function ExercisesInner() {
           </section>
 
           <section>
-            <h2 className="on-sea mb-3 text-xl font-black">🧲 {t("ex.drag")}</h2>
+            <h2 className="on-sea mb-3 text-xl font-black"><Icon n="magnet" /> {t("ex.drag")}</h2>
             <DragSection
               qs={set.drag}
               answers={dragAns}
@@ -517,7 +518,7 @@ function ExercisesInner() {
           </section>
 
           <section>
-            <h2 className="on-sea mb-3 text-xl font-black">⚖️ {t("ex.tf")}</h2>
+            <h2 className="on-sea mb-3 text-xl font-black"><Icon n="scale" /> {t("ex.tf")}</h2>
             <div className="space-y-3">
               {set.tf.map((q, k) => (
                 <TfItem
@@ -563,7 +564,7 @@ function ExercisesInner() {
 
 export default function ExercisesPage() {
   return (
-    <Suspense fallback={<div className="skeleton m-8 h-40 rounded-3xl" />}>
+    <Suspense fallback={<div className="skeleton m-8 h-40 rounded-sm" />}>
       <ExercisesInner />
     </Suspense>
   );

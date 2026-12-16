@@ -10,6 +10,7 @@ import { Starfish } from "@/components/Decor";
 import SearchBox from "@/components/dict/SearchBox";
 import IdiomDetail from "@/components/dict/IdiomDetail";
 
+import { Icon } from "@/components/pixel/Pixel";
 function ResultGrid({ q, onOpen }: { q: string; onOpen: (i: IdiomLite) => void }) {
   const { t } = useLang();
   const [items, setItems] = useState<IdiomLite[] | null>(null);
@@ -27,23 +28,23 @@ function ResultGrid({ q, onOpen }: { q: string; onOpen: (i: IdiomLite) => void }
       </h2>
       {!items ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton h-36 rounded-3xl" />)}
+          {Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton h-36 rounded-sm" />)}
         </div>
       ) : items.length === 0 ? (
-        q ? <AiFallback q={q} /> : <p className="glass rounded-3xl p-8 text-center text-sea-700">{t("dict.empty")}</p>
+        q ? <AiFallback q={q} /> : <p className="glass rounded-sm p-8 text-center text-sea-700">{t("dict.empty")}</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((it) => {
+          {items.map((it, ii) => {
             const hsk = hskLabel(it.hsk_level);
             return (
-              <button key={it.id} onClick={() => onOpen(it)} className="water-card wave-hover group relative overflow-hidden rounded-3xl p-5 text-left">
+              <button key={it.id} onClick={() => onOpen(it)} className={`water-card nb-press group relative overflow-hidden rounded-sm p-5 text-left ${["bg-white", "bg-[#FFF0C2]", "bg-[#DCEEFF]", "bg-[#FFD3E2]"][ii % 4]}`}>
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-han text-3xl font-black tracking-widest text-sea-900 group-hover:text-coral">{it.hanzi}</p>
-                  {hsk && <span className="rounded-lg bg-sea-100 px-2 py-0.5 text-[11px] font-bold text-sea-700">{hsk}</span>}
+                  <p className="font-han text-3xl font-black tracking-widest text-sea-900 group-hover:text-[#C2410C]">{it.hanzi}</p>
+                  {hsk && <span className="rounded-sm border-2 border-black bg-white px-2 py-0.5 text-[11px] font-black text-ink">{hsk}</span>}
                 </div>
-                <p className="mt-1 font-semibold text-sea-600">{it.pinyin}</p>
-                <p className="mt-2 line-clamp-2 text-sm text-sea-800/80">{it.meaning_vn || it.meaning_cn}</p>
-                <span className="absolute bottom-3 right-4 text-coral opacity-0 transition group-hover:opacity-100">→</span>
+                <p className="mt-1 font-semibold text-deep">{it.pinyin}</p>
+                <p className="mt-2 line-clamp-2 text-sm text-ink/80">{it.meaning_vn || it.meaning_cn}</p>
+                <span className="absolute bottom-3 right-4 text-ink opacity-0 group-hover:opacity-100"><Icon n="arrowLeft" className="rotate-180" /></span>
               </button>
             );
           })}
@@ -93,23 +94,23 @@ function AiFallback({ q }: { q: string }) {
       .then((r) => setSt({ loading: false, guesses: r.guesses, items: r.items }))
       .catch(() => setSt({ loading: false, guesses: [], items: [] }));
   }, [q]);
-  if (st.loading) return <p className="glass rounded-3xl p-6 text-center text-sm font-semibold text-ai">✨ {t("dict.aiGuessing")}</p>;
-  if (!st.items.length && !st.guesses.length) return <p className="glass rounded-3xl p-8 text-center text-sea-700">{t("search.none")}</p>;
+  if (st.loading) return <p className="glass rounded-sm p-6 text-center text-sm font-semibold text-ai"><Icon n="sparkles" /> {t("dict.aiGuessing")}</p>;
+  if (!st.items.length && !st.guesses.length) return <p className="glass rounded-sm p-8 text-center text-sea-700">{t("search.none")}</p>;
   return (
-    <div className="glass rounded-3xl p-5">
-      <p className="mb-3 text-sm font-bold text-ai">✨ {t("search.ai")}</p>
+    <div className="glass rounded-sm p-5">
+      <p className="mb-3 text-sm font-bold text-ai"><Icon n="sparkles" /> {t("search.ai")}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {st.items.map((it) => (
-          <button key={it.id} onClick={() => router.push(`/dictionary?id=${encodeURIComponent(it.id)}`)} className="water-card wave-hover rounded-2xl p-4 text-left">
+          <button key={it.id} onClick={() => router.push(`/dictionary?id=${encodeURIComponent(it.id)}`)} className="water-card nb-press rounded-sm p-4 text-left">
             <p className="font-han text-2xl font-black text-sea-900">{it.hanzi}</p>
-            <p className="text-sm font-semibold text-sea-600">{it.pinyin}</p>
+            <p className="text-sm font-semibold text-deep">{it.pinyin}</p>
           </button>
         ))}
         {st.guesses.map((g) => (
-          <button key={g.hanzi} onClick={() => create(g)} disabled={!!creating} className="water-card wave-hover rounded-2xl p-4 text-left disabled:opacity-60">
+          <button key={g.hanzi} onClick={() => create(g)} disabled={!!creating} className="water-card nb-press rounded-sm p-4 text-left disabled:opacity-60">
             <p className="font-han text-2xl font-black text-sea-900">{g.hanzi}</p>
-            <p className="text-sm font-semibold text-sea-600">{g.pinyin}</p>
-            <p className="mt-1 text-xs text-sea-800/80">{g.meaning_vn}</p>
+            <p className="text-sm font-semibold text-deep">{g.pinyin}</p>
+            <p className="mt-1 text-xs text-ink/80">{g.meaning_vn}</p>
             <p className="mt-2 text-xs font-bold text-ai">{creating === g.hanzi ? "…" : `＋ ${t("dict.addToDb")}`}</p>
           </button>
         ))}
@@ -164,7 +165,7 @@ function DictionaryInner() {
 
 export default function DictionaryPage() {
   return (
-    <Suspense fallback={<div className="skeleton m-8 h-40 rounded-3xl" />}>
+    <Suspense fallback={<div className="skeleton m-8 h-40 rounded-sm" />}>
       <DictionaryInner />
     </Suspense>
   );

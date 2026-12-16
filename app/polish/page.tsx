@@ -12,6 +12,7 @@ import { RealFish } from "@/components/ocean/SeaLife";
 import FisherLoading from "@/components/polish/FisherLoading";
 import CryingFisher from "@/components/polish/CryingFisher";
 
+import { Icon, Sprite } from "@/components/pixel/Pixel";
 type Mode = "expr" | "essay";
 const minWait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -20,19 +21,19 @@ function CoralCard({ title, desc, onClick, tone }: { title: string; desc: string
   return (
     <button
       onClick={onClick}
-      className={`wave-hover group relative flex min-h-64 flex-col items-center justify-center overflow-hidden rounded-[3rem] p-8 text-center text-white shadow-2xl ring-4 ring-white/80 ${
-        tone === "sea" ? "bg-gradient-to-br from-sky-500 via-[#0369A1] to-[#0C4A6E]" : "bg-gradient-to-br from-amber-300 via-amber-500 to-orange-600"
+      className={`nb-press group relative flex min-h-64 flex-col items-center justify-center overflow-hidden rounded-sm border-4 border-black p-8 text-center text-ink shadow-[6px_6px_0_#000] ${
+        tone === "sea" ? "bg-primary" : "bg-buoy"
       }`}
     >
       <Bubbles count={9} />
-      {/* san hô trang trí */}
-      <svg viewBox="0 0 120 120" className="absolute -bottom-4 -right-4 h-32 w-32 opacity-40" aria-hidden>
-        <path d="M60 118 V70 M60 80 Q40 70 38 46 M60 76 Q80 66 82 40 M38 52 Q26 44 24 28 M82 48 Q96 40 98 22 M60 70 Q58 50 62 30" stroke="#fff" strokeWidth="9" fill="none" strokeLinecap="round" />
-      </svg>
+      {/* san hô pixel trang trí */}
+      <Sprite name={tone === "sea" ? "coralPurple" : "coralOrange"} className="absolute -bottom-1 -right-1 h-28 w-24" />
       <div className="relative">
-        <p className="font-display text-3xl font-black drop-shadow sm:text-4xl">{title}</p>
-        <p className="mx-auto mt-3 max-w-xs text-sm font-medium text-white/90">{desc}</p>
-        <span className="mt-5 inline-block rounded-full bg-white/25 px-5 py-2 text-sm font-bold ring-1 ring-white/50 transition group-hover:bg-white group-hover:text-sea-800">→</span>
+        <p className="font-display text-3xl font-black sm:text-4xl">{title}</p>
+        <p className="mx-auto mt-3 max-w-xs text-sm font-semibold text-ink/85">{desc}</p>
+        <span className="mt-5 inline-grid h-11 min-w-16 place-items-center rounded-sm border-3 border-black bg-white px-5 text-ink shadow-[3px_3px_0_#000] group-hover:bg-coral">
+          <Icon n="arrowLeft" className="h-5 w-5 rotate-180" />
+        </span>
       </div>
     </button>
   );
@@ -59,42 +60,42 @@ function ExprCard({ it }: { it: ExprItem }) {
   };
   const hsk = hskLabel(it.hsk_level);
   return (
-    <article className="water-card animate-pop relative flex flex-col overflow-hidden rounded-[2rem] p-6">
+    <article className="water-card animate-pop relative flex flex-col overflow-hidden rounded-sm p-6">
       <Bubbles count={4} className="opacity-50" />
       <div className="relative flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-han text-5xl font-black tracking-[0.15em] text-coral">{it.hanzi}</h3>
+          <h3 className="font-han text-5xl font-black tracking-[0.15em] text-[#C2410C]">{it.hanzi}</h3>
           <p className="mt-1 text-lg font-semibold text-sea-700">{it.pinyin}</p>
           <div className="mt-1 flex flex-wrap gap-2 text-xs">
-            {it.hanviet && lang !== "zh" && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold capitalize text-amber-800">{t("c.hanviet")}: {it.hanviet}</span>}
-            {hsk && <span className="rounded-full bg-sea-100 px-2.5 py-0.5 font-bold text-sea-700">{hsk}</span>}
+            {it.hanviet && lang !== "zh" && <span className="rounded-sm bg-amber-100 px-2.5 py-0.5 font-semibold capitalize text-amber-800 border-2 border-black">{t("c.hanviet")}: {it.hanviet}</span>}
+            {hsk && <span className="rounded-sm bg-sea-100 px-2.5 py-0.5 font-bold text-sea-700 border-2 border-black">{hsk}</span>}
           </div>
         </div>
-        <button onClick={() => speak(it.hanzi)} className="rounded-full bg-white p-2.5 text-lg shadow ring-1 ring-sea-200" aria-label="Nghe">🔊</button>
+        <button onClick={() => speak(it.hanzi)} className="nb-press rounded-sm bg-white p-2.5 text-lg shadow border-2 border-black" aria-label="Nghe"><Icon n="volume" /></button>
       </div>
       {lang !== "zh" && <p className="relative mt-3 text-sea-900">{it.meaning_vn || "—"}</p>}
       {it.cn_explain && (
-        <p className="relative mt-2 rounded-2xl bg-white/80 p-3 text-sm text-sea-900">
-          <span className="mb-0.5 block text-[11px] font-bold uppercase tracking-wider text-sea-600">{t("p.cnExplain")}</span>
+        <p className="relative mt-2 rounded-sm bg-white p-3 text-sm text-sea-900 border-3 border-black">
+          <span className="mb-0.5 block text-[11px] font-bold uppercase tracking-wider text-deep">{t("p.cnExplain")}</span>
           <span className="font-han">{it.cn_explain}</span>
         </p>
       )}
       <div className="relative mt-3 grid gap-2 sm:grid-cols-2">
-        <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-900 ring-1 ring-emerald-200">
-          <p className="mb-1 font-bold text-emerald-700">✅ {t("p.good")}</p>
+        <div className="rounded-sm bg-emerald-50 p-3 text-sm text-emerald-900 border-3 border-black">
+          <p className="mb-1 font-bold text-emerald-700"><Icon n="check" /> {t("p.good")}</p>
           <p>{it.context_good || "—"}</p>
         </div>
-        <div className="rounded-2xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-red-200">
-          <p className="mb-1 font-bold text-red-600">⚠️ {t("p.bad")}</p>
+        <div className="rounded-sm bg-red-50 p-3 text-sm text-red-900 border-3 border-black">
+          <p className="mb-1 font-bold text-red-700"><Icon n="warning" /> {t("p.bad")}</p>
           <p>{it.context_bad || "—"}</p>
         </div>
       </div>
       <button
         onClick={save}
         disabled={busy}
-        className={`wave-hover relative mt-4 self-start rounded-full px-5 py-2.5 text-sm font-bold shadow ${saved ? "bg-white text-coral ring-2 ring-coral" : "bg-gradient-to-r from-coral to-coral-dark text-white"}`}
+        className={`nb-press relative mt-4 min-h-11 self-start rounded-sm border-2 border-black px-5 py-2.5 text-sm font-black shadow-[3px_3px_0_#000] ${saved ? "bg-white text-[#C2410C]" : "bg-coral text-ink"}`}
       >
-        {saved ? `✓ ${t("d.saved")}` : `🐚 ${t("d.save")}`}
+        {saved ? <><Icon n="check" /> {t("d.saved")}</> : <><Icon n="shell" /> {t("d.save")}</>}
       </button>
     </article>
   );
@@ -125,7 +126,7 @@ function ExprView() {
     <div className="space-y-6">
       <form
         onSubmit={(e) => { e.preventDefault(); run(); }}
-        className="flex items-center gap-2 rounded-full border-2 border-sea-200 bg-white p-2 pl-5 shadow-[0_10px_30px_rgba(2,136,209,.18)] focus-within:border-sea-500 focus-within:ring-4 focus-within:ring-sea-200/60"
+        className="flex items-center gap-2 rounded-sm border-2 border-black bg-white p-2 pl-5 shadow-nb focus-within:border-sea-500 focus-within:border-primary"
       >
         <Shell className="h-8 w-8 shrink-0" />
         <input
@@ -133,18 +134,18 @@ function ExprView() {
           onChange={(e) => setQ(e.target.value)}
           placeholder={t("p.exprPh")}
           maxLength={200}
-          className="min-w-0 flex-1 bg-transparent py-3 text-base text-sea-900 outline-none placeholder:text-sea-700/45 sm:text-lg"
+          className="min-w-0 flex-1 bg-transparent py-3 text-base text-sea-900 outline-none placeholder:text-deep sm:text-lg"
           aria-label={t("p.expr")}
         />
-        <button disabled={!q.trim() || state === "loading"} className="wave-hover shrink-0 rounded-full bg-gradient-to-r from-coral to-coral-dark px-5 py-3 font-bold text-white shadow disabled:opacity-50 sm:px-7">
-          🎣 {t("p.find")}
+        <button disabled={!q.trim() || state === "loading"} className="nb-press shrink-0 rounded-sm bg-coral px-5 py-3 font-bold text-ink shadow disabled:opacity-50 sm:px-7 border-2 border-black">
+          <Icon n="rod" /> {t("p.find")}
         </button>
       </form>
 
       {state === "loading" && <FisherLoading text={t("p.fishing")} />}
 
       {state === "done" && items.length === 0 && (
-        <div className="glass animate-pop flex flex-col items-center rounded-[2rem] p-8 text-center">
+        <div className="glass animate-pop flex flex-col items-center rounded-sm p-8 text-center">
           <CryingFisher className="h-56 w-56" />
           <p className="mt-2 text-lg font-black text-sea-800">{t("p.empty")}</p>
           <p className="mt-2 text-sm text-sea-700">{t("p.emptyTry")}</p>
@@ -180,25 +181,25 @@ function SpanMark({ span, choice, onChoose }: { span: EssaySpan; choice: number;
         {span.text}
       </button>
       {open && (
-        <span className="glass animate-pop absolute left-1/2 top-full z-30 mt-1 block w-72 -translate-x-1/2 rounded-2xl p-2 text-left font-sans text-sm leading-normal shadow-2xl">
+        <span className="glass animate-pop absolute left-1/2 top-full z-30 mt-1 block w-72 -translate-x-1/2 rounded-sm p-2 text-left font-sans text-sm leading-normal shadow-2xl">
           {span.suggestions.map((s, k) => (
             <button
               key={s.hanzi}
               type="button"
               onClick={() => { onChoose(k); setOpen(false); }}
-              className={`block w-full rounded-xl px-3 py-2 text-left transition ${choice === k ? "bg-emerald-100" : "hover:bg-sea-100"}`}
+              className={`block w-full rounded-sm px-3 py-2 text-left transition ${choice === k ? "bg-emerald-100" : "hover:bg-sea-100"}`}
             >
               <span className="flex items-center gap-2">
-                <span className="font-han text-lg font-black text-coral">{s.hanzi}</span>
-                <span className="text-xs font-semibold text-sea-600">{s.pinyin}</span>
-                {choice === k && <span className="ml-auto text-emerald-600">✓</span>}
+                <span className="font-han text-lg font-black text-[#C2410C]">{s.hanzi}</span>
+                <span className="text-xs font-semibold text-deep">{s.pinyin}</span>
+                {choice === k && <span className="ml-auto text-emerald-700"><Icon n="check" /></span>}
               </span>
               {lang !== "zh" && <span className="block text-xs text-sea-800">{s.meaning_vn}</span>}
-              {s.replacement !== s.hanzi && <span className="font-han mt-0.5 block text-xs text-sea-600">→ {s.replacement}</span>}
+              {s.replacement !== s.hanzi && <span className="font-han mt-0.5 block text-xs text-deep">→ {s.replacement}</span>}
             </button>
           ))}
-          <button type="button" onClick={() => { onChoose(-1); setOpen(false); }} className={`mt-1 block w-full rounded-xl px-3 py-1.5 text-left text-xs font-semibold ${choice === -1 ? "bg-sea-100 text-sea-800" : "text-sea-600 hover:bg-sea-50"}`}>
-            ↺ {t("p.keep")}
+          <button type="button" onClick={() => { onChoose(-1); setOpen(false); }} className={`mt-1 block w-full rounded-sm px-3 py-1.5 text-left text-xs font-semibold ${choice === -1 ? "bg-sea-100 text-sea-800" : "text-deep hover:bg-sea-50"}`}>
+            <Icon n="repeat" /> {t("p.keep")}
           </button>
         </span>
       )}
@@ -262,18 +263,18 @@ function EssayView() {
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center gap-3">
-          <p className="rounded-full bg-coral/10 px-4 py-1.5 text-sm font-bold text-coral-dark">
-            🪸 {result.spans.length} {t("p.found")}
+          <p className="rounded-sm bg-coral/10 px-4 py-1.5 text-sm font-bold text-[#C2410C] border-2 border-black">
+            <Icon n="coral" /> {result.spans.length} {t("p.found")}
           </p>
-          <button onClick={() => setState("input")} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-sea-700 shadow ring-1 ring-sea-200">
-            ✏️ {t("p.edit")}
+          <button onClick={() => setState("input")} className="nb-press rounded-sm bg-white px-4 py-1.5 text-sm font-semibold text-sea-700 shadow border-2 border-black">
+            <Icon n="pencil" /> {t("p.edit")}
           </button>
         </div>
 
-        <section className="water-card rounded-[2rem] p-6">
-          <h3 className="mb-3 font-black text-sea-800">📜 {t("p.original")}</h3>
+        <section className="water-card rounded-sm p-6">
+          <h3 className="mb-3 font-black text-sea-800"><Icon n="script" /> {t("p.original")}</h3>
           {result.spans.length === 0 && <p className="mb-3 text-sm text-sea-700">{t("p.noSpan")}</p>}
-          <div className="font-han whitespace-pre-wrap rounded-2xl bg-ivory p-5 text-lg leading-[2.4] text-sea-900 ring-1 ring-amber-100">
+          <div className="font-han whitespace-pre-wrap rounded-sm bg-ivory p-5 text-lg leading-[2.4] text-sea-900 border-3 border-black">
             {pieces.map((p, k) =>
               p.kind === "text" ? (
                 <span key={k}>{p.text}</span>
@@ -284,14 +285,14 @@ function EssayView() {
           </div>
         </section>
 
-        <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-emerald-50 via-white to-sea-50 p-6 shadow-lg ring-2 ring-emerald-200">
+        <section className="relative overflow-hidden rounded-sm bg-emerald-50 p-6 shadow-lg border-2 border-black">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h3 className="font-black text-emerald-800">✨ {t("p.improved")}</h3>
-            <button onClick={async () => { if (await copyText(improvedText)) toast(t("toast.copied")); }} className="ml-auto rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-sea-700 shadow ring-1 ring-sea-200">
-              📋 {t("f.copy")}
+            <h3 className="font-black text-emerald-800"><Icon n="sparkles" /> {t("p.improved")}</h3>
+            <button onClick={async () => { if (await copyText(improvedText)) toast(t("toast.copied")); }} className="nb-press ml-auto rounded-sm bg-white px-4 py-1.5 text-sm font-semibold text-sea-700 shadow border-2 border-black">
+              <Icon n="copy" /> {t("f.copy")}
             </button>
           </div>
-          <div className="font-han whitespace-pre-wrap rounded-2xl bg-white/90 p-5 text-lg leading-[2.4] text-sea-900">
+          <div className="font-han whitespace-pre-wrap rounded-sm bg-white p-5 text-lg leading-[2.4] text-sea-900 border-3 border-black">
             {pieces.map((p, k) => {
               if (p.kind === "text") return <span key={k}>{p.text}</span>;
               const s = result.spans[p.idx];
@@ -309,25 +310,25 @@ function EssayView() {
   }
 
   return (
-    <section className="water-card rounded-[2rem] p-6">
-      <h3 className="mb-3 text-xl font-black text-sea-800">📝 {t("p.essayTitle")}</h3>
+    <section className="water-card rounded-sm p-6">
+      <h3 className="mb-3 text-xl font-black text-sea-800"><Icon n="notes" /> {t("p.essayTitle")}</h3>
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={12}
         placeholder={t("p.essayPh")}
-        className={`font-han w-full resize-y rounded-2xl border-2 bg-white p-4 text-lg leading-relaxed text-sea-900 outline-none focus:ring-4 ${tooLong ? "border-red-400 focus:ring-red-100" : "border-sea-200 focus:border-sea-500 focus:ring-sea-200/60"}`}
+        className={`font-han w-full resize-y rounded-sm border-3 bg-white p-4 text-lg leading-relaxed text-ink shadow-[4px_4px_0_#000] outline-none ${tooLong ? "border-reef focus:border-reef" : "border-black focus:border-primary"}`}
       />
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <span className={`text-sm font-semibold ${tooLong ? "text-red-600" : "text-sea-700"}`}>
+        <span className={`text-sm font-semibold ${tooLong ? "text-red-700" : "text-sea-700"}`}>
           {n} / {ESSAY_LIMIT} 字 {tooLong && `— ${t("p.tooLong")}`}
         </span>
         <button
           onClick={run}
           disabled={!text.trim() || tooLong}
-          className="wave-hover ml-auto rounded-full bg-gradient-to-r from-sea-600 via-sea-500 to-cyan-400 px-7 py-3.5 font-black text-white shadow-lg disabled:opacity-50"
+          className="nb-press ml-auto rounded-sm bg-sea-600 px-7 py-3.5 font-black text-ink shadow-lg disabled:opacity-50 border-2 border-black"
         >
-          🌊 {t("p.analyze")}
+          <Icon n="waves" /> {t("p.analyze")}
         </button>
       </div>
     </section>
@@ -351,7 +352,7 @@ function PolishInner() {
     <div>
       <section className="relative pb-6 pt-10 text-center text-white">
         <div className="relative mx-auto max-w-3xl px-4">
-          <h1 className={`font-black drop-shadow-[0_4px_14px_rgba(12,74,110,.6)] ${lang === "zh" ? "font-han text-5xl tracking-[0.2em] sm:text-6xl" : "font-display text-4xl sm:text-5xl"}`}>{t("p.title")}</h1>
+          <h1 className={`font-black drop-shadow-md ${lang === "zh" ? "font-han text-5xl tracking-[0.2em] sm:text-6xl" : "font-display text-4xl sm:text-5xl"}`}>{t("p.title")}</h1>
           <p className="mx-auto mt-2 max-w-xl font-medium text-[#F8FAFC]/90 drop-shadow">{t("p.sub")}</p>
         </div>
       </section>
@@ -365,7 +366,7 @@ function PolishInner() {
         ) : (
           <>
             <div className="mb-5 flex flex-wrap items-center gap-3">
-              <button onClick={() => go(null)} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-sea-700 shadow ring-1 ring-sea-200">
+              <button onClick={() => go(null)} className="nb-press rounded-sm bg-white px-4 py-2 text-sm font-semibold text-sea-700 shadow border-2 border-black">
                 {t("p.back")}
               </button>
               <h2 className="on-sea flex items-center gap-2 text-2xl font-black">
@@ -383,7 +384,7 @@ function PolishInner() {
 
 export default function PolishPage() {
   return (
-    <Suspense fallback={<div className="skeleton m-8 h-40 rounded-3xl" />}>
+    <Suspense fallback={<div className="skeleton m-8 h-40 rounded-sm" />}>
       <PolishInner />
     </Suspense>
   );

@@ -9,6 +9,7 @@ import { Shell, Starfish } from "../Decor";
 import CharPanel from "./CharPanel";
 import { pinyin } from "pinyin-pro";
 
+import { Icon, type IconName } from "@/components/pixel/Pixel";
 interface Example {
   zh: string;
   py: string;
@@ -37,11 +38,11 @@ interface Enriched {
 }
 
 const SECTIONS = [
-  { id: "overview", key: "sec.overview", icon: "🐚" },
-  { id: "sentence", key: "sec.sentence", icon: "💬" },
-  { id: "story", key: "sec.story", icon: "📜" },
-  { id: "compound", key: "sec.compound", icon: "🧩" },
-  { id: "feedback", key: "sec.feedback", icon: "✉️" },
+  { id: "overview", key: "sec.overview", icon: "shell" as IconName },
+  { id: "sentence", key: "sec.sentence", icon: "chat" as IconName },
+  { id: "story", key: "sec.story", icon: "script" as IconName },
+  { id: "compound", key: "sec.compound", icon: "blocks" as IconName },
+  { id: "feedback", key: "sec.feedback", icon: "mail" as IconName },
 ] as const;
 
 function Highlight({ text, word }: { text: string; word: string }) {
@@ -63,12 +64,12 @@ function Card({ id, title, icon, children, tone = "default", ai = false }: { id?
   const [open, setOpen] = useState(true);
   const { t } = useLang();
   return (
-    <section id={id} className={`scroll-mt-28 overflow-hidden rounded-3xl ${tone === "yellow" ? "bg-amber-50 ring-2 ring-amber-200" : "water-card"}`}>
+    <section id={id} className={`scroll-mt-28 overflow-hidden rounded-sm ${tone === "yellow" ? "border-3 border-black bg-[#FFF0C2] shadow-[6px_6px_0_#000]" : "water-card"}`}>
       <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-2 px-5 py-4 text-left">
         <span className="grid h-8 w-8 place-items-center">{icon}</span>
         <h3 className={`flex-1 font-black ${tone === "yellow" ? "text-amber-800" : "text-sea-800"}`}>{title}</h3>
-        {ai && <span className="ai-badge rounded-full px-2 py-0.5 text-[10px] font-bold">✨ {t("d.aiTag")}</span>}
-        <span className={`text-sea-600 transition ${open ? "rotate-180" : ""}`}>⌄</span>
+        {ai && <span className="ai-badge rounded-sm px-2 py-0.5 text-[10px] font-bold"><Icon n="sparkles" /> {t("d.aiTag")}</span>}
+        <span className={`text-deep transition ${open ? "rotate-180" : ""}`}>⌄</span>
       </button>
       {open && <div className="animate-pop px-5 pb-5">{children}</div>}
     </section>
@@ -185,16 +186,16 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
   const breakdown = useMemo(() => parseBreakdown(breakdownText), [breakdownText]);
   const meanings = useMemo(() => Object.fromEntries(breakdown.filter((b) => b.meaning).map((b) => [b.part, b.meaning])), [breakdown]);
 
-  if (err) return <p className="rounded-3xl bg-red-50 p-6 text-center text-red-600">⚠️ {err}</p>;
+  if (err) return <p className="rounded-sm bg-red-50 p-6 text-center text-red-700 border-3 border-black"><Icon n="warning" /> {err}</p>;
   if (!d)
     return (
       <div className="grid gap-5 lg:grid-cols-[190px_1fr_320px]">
-        <div className="skeleton hidden h-64 rounded-3xl lg:block" />
+        <div className="skeleton hidden h-64 rounded-sm lg:block" />
         <div className="space-y-4">
-          <div className="skeleton h-56 rounded-3xl" />
-          <div className="skeleton h-40 rounded-3xl" />
+          <div className="skeleton h-56 rounded-sm" />
+          <div className="skeleton h-40 rounded-sm" />
         </div>
-        <div className="skeleton h-96 rounded-3xl" />
+        <div className="skeleton h-96 rounded-sm" />
       </div>
     );
 
@@ -245,7 +246,7 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
   const Tag = ({ w, tone }: { w: string; tone: "syn" | "ant" }) => (
     <button
       onClick={() => onNavigate(w, d.links[w])}
-      className={`font-han wave-hover rounded-full px-3 py-1.5 text-base font-bold ring-1 ${tone === "syn" ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-red-50 text-red-600 ring-red-200"}`}
+      className={`font-han nb-press rounded-sm px-3 py-1.5 text-base font-bold ring-2 ${tone === "syn" ? "bg-emerald-50 text-emerald-700 ring-black" : "bg-red-50 text-red-700 ring-black"}`}
     >
       {w}
     </button>
@@ -254,15 +255,15 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[190px_minmax(0,1fr)_320px]">
       {/* CỘT TRÁI — menu neo */}
-      <nav className="water-card sticky top-24 z-10 hidden rounded-3xl p-3 lg:block">
+      <nav className="water-card sticky top-24 z-10 hidden rounded-sm p-3 lg:block">
         <ul className="space-y-1">
           {SECTIONS.map((s) => (
             <li key={s.id}>
               <a
                 href={`#${s.id}`}
-                className={`flex items-center gap-2 rounded-2xl px-3 py-2.5 text-sm font-semibold transition ${active === s.id ? "ocean-gradient text-white shadow" : "text-sea-800 hover:bg-white"}`}
+                className={`flex items-center gap-2 rounded-sm px-3 py-2.5 text-sm font-semibold transition ${active === s.id ? "border-2 border-black bg-primary text-ink shadow-[3px_3px_0_#000]" : "border-2 border-transparent text-ink hover:border-black hover:bg-white"}`}
               >
-                <span>{s.icon}</span>
+                <Icon n={s.icon} />
                 {t(s.key)}
               </a>
             </li>
@@ -272,67 +273,67 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
 
       {/* CỘT GIỮA */}
       <div className="min-w-0 space-y-4">
-        <section id="overview" className="glass relative scroll-mt-28 overflow-hidden rounded-[2rem] p-6 sm:p-8">
+        <section id="overview" className="glass relative scroll-mt-28 overflow-hidden rounded-sm p-6 sm:p-8">
           <div className="relative flex flex-wrap items-start justify-between gap-4">
             <div>
               <h1 className="font-han text-5xl font-black tracking-[0.15em] text-sea-900 drop-shadow-sm sm:text-6xl">{i.hanzi}</h1>
               <p className="mt-2 text-xl font-semibold text-sea-700">[{i.pinyin}]</p>
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                {hsk ? <span className="rounded-full bg-sea-700 px-3 py-1 font-bold text-white">{hsk}</span> : <span className="rounded-full bg-sea-100 px-3 py-1 font-semibold text-sea-700">HSK —</span>}
-                {d.hanviet && !zh && <span className="rounded-full bg-amber-100 px-3 py-1 font-semibold capitalize text-amber-800">{t("c.hanviet")}: {d.hanviet}</span>}
+                {hsk ? <span className="rounded-sm bg-sea-700 px-3 py-1 font-bold text-white border-2 border-black">{hsk}</span> : <span className="rounded-sm bg-sea-100 px-3 py-1 font-semibold text-sea-700 border-2 border-black">HSK —</span>}
+                {d.hanviet && !zh && <span className="rounded-sm bg-amber-100 px-3 py-1 font-semibold capitalize text-amber-800 border-2 border-black">{t("c.hanviet")}: {d.hanviet}</span>}
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <button onClick={() => speak(i.hanzi)} title={t("d.listen")} className="wave-hover grid h-11 w-11 place-items-center rounded-full bg-white text-xl shadow ring-1 ring-sea-200">🔊</button>
+              <button onClick={() => speak(i.hanzi)} title={t("d.listen")} className="nb-press grid h-11 w-11 place-items-center rounded-sm bg-white text-xl shadow"><Icon n="volume" /></button>
             </div>
           </div>
           <p className={`relative mt-4 text-lg text-sea-900 ${zh ? "font-han" : ""}`}>{mainMeaning || <span className="skeleton inline-block h-5 w-64 rounded" />}</p>
 
           {/* CHIẾT TỰ — ô chính đầu tiên, ngay dưới nghĩa và trên thanh công cụ */}
-          <div className="relative mt-5 rounded-3xl bg-gradient-to-br from-amber-50 to-white p-4 ring-2 ring-amber-200">
+          <div className="relative mt-5 rounded-sm bg-amber-50 p-4 border-3 border-black">
             <p className="mb-2 flex items-center gap-2 text-sm font-black text-amber-800">
-              🧩 {t("d.breakdown")}
-              {!i.char_breakdown && extra.char_breakdown && <span className="ai-badge rounded-full px-2 py-0.5 text-[10px] font-bold">✨ {t("d.aiTag")}</span>}
+              <Icon n="blocks" /> {t("d.breakdown")}
+              {!i.char_breakdown && extra.char_breakdown && <span className="ai-badge rounded-sm px-2 py-0.5 text-[10px] font-bold"><Icon n="sparkles" /> {t("d.aiTag")}</span>}
             </p>
             {breakdown.length ? (
               <div className="grid gap-2 sm:grid-cols-2">
                 {breakdown.map((b, k) => (
-                  <div key={k} className="flex items-center gap-3 rounded-2xl bg-white/90 px-3 py-2 ring-1 ring-amber-100">
-                    <span className="font-han grid h-11 min-w-11 place-items-center rounded-xl bg-sea-700 px-2 text-xl font-black text-white">{b.part}</span>
+                  <div key={k} className="flex items-center gap-3 rounded-sm bg-white px-3 py-2 border-3 border-black">
+                    <span className="font-han grid h-11 min-w-11 place-items-center rounded-sm bg-sea-700 px-2 text-xl font-black text-white border-2 border-black">{b.part}</span>
                     {/* char_breakdown chỉ có nghĩa tiếng Việt -> giao diện 中文 hiện pinyin từng chữ để không trộn ngôn ngữ */}
                     <span className="text-sea-900">{lang === "zh" ? pinyin(b.part) : b.meaning || "—"}</span>
                   </div>
                 ))}
               </div>
             ) : enriching && breakdownText === null ? (
-              <div className="skeleton h-12 rounded-2xl" />
+              <div className="skeleton h-12 rounded-sm" />
             ) : (
               <p className="text-sm text-sea-700">{t("d.noBreakdown")}</p>
             )}
           </div>
 
           {/* Thanh công cụ */}
-          <div className="relative mt-5 flex flex-wrap gap-2 border-t border-sea-200/70 pt-4">
+          <div className="relative mt-5 flex flex-wrap gap-2 border-t border-black pt-4">
             <button
               onClick={toggleSave}
               disabled={saving}
-              className={`wave-hover rounded-full px-5 py-2.5 text-sm font-bold shadow-md ${saved ? "bg-white text-coral-dark ring-2 ring-coral" : "bg-gradient-to-r from-coral to-coral-dark text-white"}`}
+              className={`nb-press min-h-11 rounded-sm border-2 border-black px-5 py-2.5 text-sm font-black shadow-[3px_3px_0_#000] ${saved ? "bg-white text-[#C2410C]" : "bg-coral text-ink"}`}
             >
-              {saved ? `✓ ${t("d.saved")}` : `🐚 ${t("d.save")}`}
+              {saved ? <><Icon n="check" /> {t("d.saved")}</> : <><Icon n="shell" /> {t("d.save")}</>}
             </button>
-            <button onClick={async () => { if (await copyText(i.hanzi)) toast(t("toast.copied")); }} className="wave-hover rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow ring-1 ring-sea-200">
-              📋 {t("d.copy")}
+            <button onClick={async () => { if (await copyText(i.hanzi)) toast(t("toast.copied")); }} className="nb-press rounded-sm bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow border-2 border-black">
+              <Icon n="copy" /> {t("d.copy")}
             </button>
-            <button onClick={() => downloadCardPng(i, zh ? "" : d.hanviet, mainMeaning)} className="wave-hover rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow ring-1 ring-sea-200">
-              ⬇️ {t("d.download")}
+            <button onClick={() => downloadCardPng(i, zh ? "" : d.hanviet, mainMeaning)} className="nb-press rounded-sm bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow border-2 border-black">
+              <Icon n="download" /> {t("d.download")}
             </button>
-            <button onClick={() => openChat(`${t("d.askPrefill")} ${i.hanzi}`)} className="wave-hover rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow ring-1 ring-sea-200">
-              🧓 {t("d.askAi")}
+            <button onClick={() => openChat(`${t("d.askPrefill")} ${i.hanzi}`)} className="nb-press rounded-sm bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow border-2 border-black">
+              <img src="/chatbot-avatar.jpg" alt="" className="inline-block h-[1.3em] w-[1.3em] border-2 border-black align-[-0.3em]" /> {t("d.askAi")}
             </button>
           </div>
           {enriching && (
             <p className="relative mt-3 flex items-center gap-2 text-xs font-semibold text-ai">
-              <span className="typing-dot inline-block h-2 w-2 rounded-full bg-ai" /> {t("d.aiFill")}
+              <span className="typing-dot inline-block h-2 w-2 rounded-sm bg-ai" /> {t("d.aiFill")}
             </p>
           )}
         </section>
@@ -340,17 +341,17 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
         <Card title={t("d.meaning")} icon={<Shell className="h-7 w-7" />} ai={zh ? !i.meaning_cn && !!extra.meaning_cn : !i.meaning_vn && !!extra.meaning_vn}>
           <div className="grid gap-3 sm:grid-cols-2">
             {zh ? (
-              <div className="rounded-2xl bg-white/80 p-4 sm:col-span-2">
+              <div className="rounded-sm bg-white p-4 sm:col-span-2 border-3 border-black">
                 <p className="font-han text-sea-900">{meaningCn || "—"}</p>
               </div>
             ) : (
               <>
-                <div className="rounded-2xl bg-white/80 p-4">
-                  <p className="mb-1 text-xs font-bold uppercase tracking-wider text-sea-600">{t("d.vn")}</p>
+                <div className="rounded-sm bg-white p-4 border-3 border-black">
+                  <p className="mb-1 text-xs font-bold uppercase tracking-wider text-deep">{t("d.vn")}</p>
                   <p className="text-sea-900">{meaningVn || "—"}</p>
                 </div>
-                <div className="rounded-2xl bg-white/80 p-4">
-                  <p className="mb-1 text-xs font-bold uppercase tracking-wider text-sea-600">{t("d.cn")}</p>
+                <div className="rounded-sm bg-white p-4 border-3 border-black">
+                  <p className="mb-1 text-xs font-bold uppercase tracking-wider text-deep">{t("d.cn")}</p>
                   <p className="font-han text-sea-900">{meaningCn || "—"}</p>
                 </div>
               </>
@@ -358,34 +359,34 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
           </div>
           {origin && (
             <p className="mt-3 text-sm text-sea-800">
-              <span className="font-bold">📍 {t("d.origin")}:</span> <span className="font-han">{origin}</span>
+              <span className="font-bold"><Icon n="pin" /> {t("d.origin")}:</span> <span className="font-han">{origin}</span>
             </p>
           )}
         </Card>
 
         <div id="sentence" className="scroll-mt-28">
-          <Card title={t("sec.sentence")} icon={<span className="text-2xl">💬</span>} ai={exAi}>
+          <Card title={t("sec.sentence")} icon={<span className="text-2xl"><Icon n="chat" /></span>} ai={exAi}>
             {examples.length ? (
               <ol className="space-y-3">
                 {examples.map((e, k) => (
-                  <li key={k} className="rounded-2xl bg-white/85 p-4 ring-1 ring-sea-100">
+                  <li key={k} className="rounded-sm bg-white p-4 border-3 border-black">
                     <div className="flex items-start gap-2">
-                      <span className="mt-1 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sea-600 text-xs font-bold text-white">{k + 1}</span>
+                      <span className="mt-1 grid h-6 w-6 shrink-0 place-items-center rounded-sm bg-sea-600 text-xs font-bold text-ink">{k + 1}</span>
                       <div className="min-w-0 flex-1">
                         <p className="font-han text-lg leading-relaxed text-sea-900">
                           <Highlight text={e.zh} word={i.hanzi} />
                         </p>
-                        {e.py && <p className="mt-1 text-sm text-sea-600">{e.py}</p>}
+                        {e.py && <p className="mt-1 text-sm text-deep">{e.py}</p>}
                         {/* UI tiếng Trung: không lặp bản dịch tiếng Việt */}
-                        {e.vi && !zh && <p className="mt-1 text-sm italic text-sea-800/80">→ {e.vi}</p>}
+                        {e.vi && !zh && <p className="mt-1 text-sm italic text-ink/80">→ {e.vi}</p>}
                       </div>
-                      <button onClick={() => speak(e.zh.split(" — ")[0])} className="shrink-0 rounded-full p-1.5 hover:bg-sea-100" aria-label={t("d.listen")}>🔊</button>
+                      <button onClick={() => speak(e.zh.split(" — ")[0])} className="shrink-0 rounded-sm p-1.5 hover:bg-sea-100" aria-label={t("d.listen")}><Icon n="volume" /></button>
                     </div>
                   </li>
                 ))}
               </ol>
             ) : enriching ? (
-              <div className="skeleton h-24 rounded-2xl" />
+              <div className="skeleton h-24 rounded-sm" />
             ) : (
               <p className="text-sm text-sea-700">—</p>
             )}
@@ -393,13 +394,13 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
         </div>
 
         <div id="story" className="scroll-mt-28">
-          <Card title={t("sec.story")} icon={<span className="text-2xl">📜</span>} ai={storyAi}>
+          <Card title={t("sec.story")} icon={<span className="text-2xl"><Icon n="script" /></span>} ai={storyAi}>
             {story ? (
-              <div className="relative rounded-2xl bg-gradient-to-br from-amber-50 to-white p-5 leading-8 text-sea-900 ring-1 ring-amber-100">
+              <div className="relative rounded-sm bg-amber-50 p-5 leading-8 text-sea-900 border-3 border-black">
                 <p className={zh ? "font-han" : ""}>{story}</p>
               </div>
             ) : enriching ? (
-              <div className="skeleton h-24 rounded-2xl" />
+              <div className="skeleton h-24 rounded-sm" />
             ) : (
               <p className="text-sm text-sea-700">{t("d.noStory")}</p>
             )}
@@ -412,20 +413,20 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
               <div className="pr-4">
                 <p className="mb-3 text-center text-sm font-black text-emerald-700">{t("d.syn")}</p>
                 <div className="flex flex-col items-center gap-2">
-                  {syn.length ? syn.map((w) => <Tag key={w} w={w} tone="syn" />) : <span className="text-sm text-sea-700/60">—</span>}
+                  {syn.length ? syn.map((w) => <Tag key={w} w={w} tone="syn" />) : <span className="text-sm text-deep">—</span>}
                 </div>
               </div>
-              <div className="border-l-2 border-dashed border-sea-300 pl-4">
-                <p className="mb-3 text-center text-sm font-black text-red-600">{t("d.ant")}</p>
+              <div className="border-l-2 border-dashed border-black pl-4">
+                <p className="mb-3 text-center text-sm font-black text-red-700">{t("d.ant")}</p>
                 <div className="flex flex-col items-center gap-2">
-                  {ant.length ? ant.map((w) => <Tag key={w} w={w} tone="ant" />) : <span className="text-sm text-sea-700/60">—</span>}
+                  {ant.length ? ant.map((w) => <Tag key={w} w={w} tone="ant" />) : <span className="text-sm text-deep">—</span>}
                 </div>
               </div>
             </div>
           </Card>
 
           {confuse && (
-            <Card title={t("d.confuse")} icon={<span className="text-2xl">💡</span>} tone="yellow" ai={!i.confusables}>
+            <Card title={t("d.confuse")} icon={<span className="text-2xl"><Icon n="bulb" /></span>} tone="yellow" ai={!i.confusables}>
               <ul className="space-y-2">
                 {splitPipe(confuse).flatMap((c) => c.split(/;|；/)).filter(Boolean).map((c, k) => (
                   <li key={k} className="flex gap-2 text-amber-900">
@@ -440,17 +441,17 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
           )}
         </div>
 
-        <section id="feedback" className="water-card scroll-mt-28 rounded-3xl p-5">
-          <h3 className="mb-3 flex items-center gap-2 font-black text-sea-800">✉️ {t("sec.feedback")}</h3>
-          <textarea value={fb} onChange={(e) => setFb(e.target.value)} rows={3} placeholder={t("d.fbPh")} className="w-full rounded-2xl border border-sea-200 bg-white p-3 text-sm outline-none focus:border-sea-500 focus:ring-2 focus:ring-sea-200" />
-          <button onClick={sendFeedback} disabled={!fb.trim()} className="mt-2 rounded-full bg-sea-700 px-5 py-2 text-sm font-bold text-white disabled:opacity-40">
+        <section id="feedback" className="water-card scroll-mt-28 rounded-sm p-5">
+          <h3 className="mb-3 flex items-center gap-2 font-black text-sea-800"><Icon n="mail" /> {t("sec.feedback")}</h3>
+          <textarea value={fb} onChange={(e) => setFb(e.target.value)} rows={3} placeholder={t("d.fbPh")} className="w-full rounded-sm border-2 border-black bg-white p-3 text-sm outline-none focus:border-sea-500 focus:border-primary focus:shadow-[3px_3px_0_#1E90FF]" />
+          <button onClick={sendFeedback} disabled={!fb.trim()} className="nb-press shadow-[3px_3px_0_#000] mt-2 rounded-sm bg-sea-700 px-5 py-2 text-sm font-bold text-white disabled:opacity-40 border-2 border-black">
             {t("d.fbSend")}
           </button>
         </section>
       </div>
 
       {/* CỘT PHẢI */}
-      <div className="lg:sticky lg:top-24">
+      <div className="min-w-0 lg:sticky lg:top-24">
         <CharPanel chars={d.chars} meanings={meanings} />
       </div>
     </div>

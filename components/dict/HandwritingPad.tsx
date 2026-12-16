@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { api } from "@/lib/client";
 
+import { Icon } from "@/components/pixel/Pixel";
 /** Khung viết tay chữ Hán — nhận dạng bằng Gemini */
 export default function HandwritingPad({ onPick, onClose }: { onPick: (s: string) => void; onClose: () => void }) {
   const { t } = useLang();
@@ -71,11 +72,11 @@ export default function HandwritingPad({ onPick, onClose }: { onPick: (s: string
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-sea-900/40 p-4" onClick={onClose}>
-      <div className="glass animate-pop w-full max-w-sm rounded-3xl p-5" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-ink/60 p-4" onClick={onClose}>
+      <div className="glass animate-pop w-full max-w-sm rounded-sm p-5" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
-          <p className="font-bold text-sea-800">✍️ {t("search.hand")}</p>
-          <button onClick={onClose} className="rounded-full px-2 text-xl text-sea-700">×</button>
+          <p className="font-bold text-sea-800"><Icon n="pencil" /> {t("search.hand")}</p>
+          <button onClick={onClose} className="rounded-sm px-2 text-xl text-sea-700">×</button>
         </div>
         <canvas
           ref={canvas}
@@ -85,22 +86,22 @@ export default function HandwritingPad({ onPick, onClose }: { onPick: (s: string
           onPointerMove={move}
           onPointerUp={up}
           onPointerLeave={up}
-          className="mizige aspect-square w-full touch-none rounded-2xl"
+          className="mizige aspect-square w-full touch-none rounded-sm"
         />
         <div className="mt-3 flex gap-2">
-          <button onClick={reset} className="flex-1 rounded-full bg-white py-2 text-sm font-semibold text-sea-700 ring-1 ring-sea-200">🧽 {t("hw.clear")}</button>
-          <button onClick={recognize} disabled={!dirty || busy} className="ai-badge flex-1 rounded-full py-2 text-sm font-bold disabled:opacity-50">
-            {busy ? "..." : `✨ ${t("hw.recognize")}`}
+          <button onClick={reset} className="nb-press shadow-[3px_3px_0_#000] flex-1 rounded-sm bg-white py-2 text-sm font-semibold text-sea-700 border-2 border-black"><Icon n="eraser" /> {t("hw.clear")}</button>
+          <button onClick={recognize} disabled={!dirty || busy} className="ai-badge flex-1 rounded-sm py-2 text-sm font-bold disabled:opacity-50">
+            {busy ? "..." : <><Icon n="sparkles" /> {t("hw.recognize")}</>}
           </button>
         </div>
-        {err && <p className="mt-2 text-center text-xs text-red-600">{err}</p>}
+        {err && <p className="mt-2 text-center text-xs text-red-700">{err}</p>}
         {cands.length > 0 && (
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             {cands.map((c) => (
               <button
                 key={c}
                 onClick={() => { onPick(c); reset(); }}
-                className="font-han min-w-12 rounded-xl bg-white px-3 py-2 text-2xl font-bold text-sea-800 shadow ring-1 ring-sea-200 hover:bg-sea-100"
+                className="nb-press font-han min-w-12 rounded-sm bg-white px-3 py-2 text-2xl font-bold text-sea-800 shadow hover:bg-sea-100 border-2 border-black"
               >
                 {c}
               </button>

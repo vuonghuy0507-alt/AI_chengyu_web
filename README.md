@@ -54,3 +54,9 @@ scripts/        seed / dịch dữ liệu (cột meaning_vi, story_vi). Web tự
 - Logo: thay `public/logo.png` và favicon `app/icon.png` (PNG nền trong suốt, khuyến nghị 512×512).
 - Âm thanh: đặt file vào `public/sounds/` (`waves.mp3`, `swim.mp3`, `cast.mp3`, `bite.mp3`, `reel.mp3`, `reveal.mp3`). Thiếu file nào thì web tự tạo âm bằng Web Audio.
 - Chưa làm: đăng nhập Facebook, số điện thoại (OTP).
+
+## Phong cách giao diện: Neo-Brutalism + Pixel Art
+- **Token** ở `app/globals.css`: bảng màu (#1E90FF, #00D4FF, #0B3D91, #FF6B35, #FFD23F, #2ED573, #FF4D8D, nền kem #FFF8E7, chữ #0D1B2A), viền đen 2/3/4px, bo góc tối đa 4px, shadow cứng 4px/6px, không gradient/blur. Hoạt ảnh nhịp `steps()`, tôn trọng `prefers-reduced-motion`.
+- **Sprite pixel** (cá, cá heo, rùa, sứa, san hô, ngư dân + thuyền, cá chép ôm bảng gỗ…) sinh bằng `python3 scripts/pixel_art.py` → `components/pixel/sprites.ts`. Muốn sửa hình thì sửa script rồi chạy lại.
+- **Icon** ở `components/pixel/Pixel.tsx` (`<Icon n="search" />`): icon thao tác lấy từ pixelarticons (MIT), icon chủ đề biển là sprite màu.
+- **Ảnh nhóm cung cấp**: `public/logo.png` (logo + favicon `app/icon.png`), `public/loading-boat.png` (màn chờ), `public/chatbot-avatar.jpg` (avatar Bác ngư dân). Ảnh tham chiếu gốc nằm trong `design/reference/`.

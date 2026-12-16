@@ -8,6 +8,7 @@ import { useApp } from "../AppProvider";
 import { Shell } from "../Decor";
 import HandwritingPad from "./HandwritingPad";
 
+import { Icon } from "@/components/pixel/Pixel";
 interface Guess {
   hanzi: string;
   pinyin: string;
@@ -181,16 +182,16 @@ export default function SearchBox({
         <button
           onMouseEnter={() => setActive(idx)}
           onClick={() => pick(item)}
-          className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition ${active === idx ? "bg-sea-100" : "hover:bg-sea-50"}`}
+          className={`flex min-h-11 w-full items-center gap-3 rounded-sm border-2 px-3 py-2 text-left ${active === idx ? "border-black bg-buoy" : "border-transparent hover:border-black hover:bg-sand"}`}
         >
-          <span className="font-han text-xl font-bold text-sea-900">{item.hanzi}</span>
+          <span className="font-han text-xl font-bold text-ink">{item.hanzi}</span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-sea-600">{item.pinyin}</span>
-            <span className="block truncate text-xs text-sea-800/70">{item.meaning_vn || ("meaning_cn" in item ? item.meaning_cn : "")}</span>
+            <span className="block truncate text-sm font-semibold text-deep">{item.pinyin}</span>
+            <span className="block truncate text-xs text-ink/75">{item.meaning_vn || ("meaning_cn" in item ? item.meaning_cn : "")}</span>
           </span>
-          {hsk && <span className="rounded-md bg-sea-100 px-1.5 text-[10px] font-bold text-sea-700">{hsk}</span>}
-          {ai && <span className="ai-badge rounded-full px-2 py-0.5 text-[10px] font-bold">✨ AI</span>}
-          {notInDb && <span className="text-[10px] text-sea-700/60">({t("search.notInDb")})</span>}
+          {hsk && <span className="rounded-sm border-2 border-black bg-buoy px-1.5 text-[10px] font-black text-ink">{hsk}</span>}
+          {ai && <span className="ai-badge rounded-sm px-2 py-0.5 text-[10px] font-bold"><Icon n="sparkles" /> AI</span>}
+          {notInDb && <span className="text-[10px] text-deep">({t("search.notInDb")})</span>}
         </button>
       </li>
     );
@@ -198,8 +199,8 @@ export default function SearchBox({
 
   return (
     <div ref={boxRef} className="relative w-full">
-      <div className={`relative flex items-center gap-1 rounded-full border-2 border-sea-200 bg-white/95 shadow-[0_10px_30px_rgba(2,136,209,.18)] transition focus-within:border-sea-500 focus-within:ring-4 focus-within:ring-sea-200/60 ${compact ? "p-1 pl-3" : "p-1.5 pl-4"}`}>
-        <Shell className={`${compact ? "h-6 w-6" : "h-8 w-8"} shrink-0`} />
+      <div className={`relative flex items-center gap-0.5 rounded-sm border-3 border-black bg-white shadow-[4px_4px_0_#000] focus-within:border-primary sm:gap-1 ${compact ? "p-1 pl-2" : "p-1.5 pl-2 sm:pl-4"}`}>
+        <Shell className={`${compact ? "h-6 w-6" : "h-6 w-6 sm:h-8 sm:w-8"} shrink-0`} />
         <input
           value={q}
           autoFocus={autoFocus}
@@ -207,49 +208,49 @@ export default function SearchBox({
           onFocus={() => setOpen(true)}
           onKeyDown={onKey}
           placeholder={listening ? t("search.listening") : t("search.ph")}
-          className={`min-w-0 flex-1 bg-transparent px-2 text-sea-900 outline-none placeholder:text-sea-700/45 ${compact ? "py-2 text-sm" : "py-3 text-base sm:text-lg"}`}
+          className={`min-w-0 flex-1 bg-transparent px-1.5 text-ink outline-none placeholder:text-[#5B6B7B] sm:px-2 ${compact ? "py-2 text-sm" : "py-3 text-base sm:text-lg"}`}
           aria-label={t("search.ph")}
         />
         {q && (
-          <button onClick={() => { setQ(""); setOpen(false); }} aria-label="Xóa" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sea-700/60 hover:bg-sea-100">✕</button>
+          <button onClick={() => { setQ(""); setOpen(false); }} aria-label="Xóa" className="grid h-9 w-8 shrink-0 place-items-center rounded-sm border-2 border-transparent text-ink hover:border-black hover:bg-sand"><Icon n="close" /></button>
         )}
-        <button onClick={voice} title={t("search.voice")} className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition ${listening ? "animate-glow bg-coral text-white" : "text-sea-700 hover:bg-sea-100"}`}>
-          🎤
+        <button onClick={voice} title={t("search.voice")} className={`grid h-10 w-9 shrink-0 place-items-center rounded-sm border-2 ${listening ? "animate-glow border-black bg-coral text-ink" : "border-transparent text-ink hover:border-black hover:bg-secondary"}`}>
+          <Icon n="mic" />
         </button>
-        <button onClick={() => setHand(true)} title={t("search.hand")} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sea-700 hover:bg-sea-100">
-          ✍️
+        <button onClick={() => setHand(true)} title={t("search.hand")} className="grid h-10 w-9 shrink-0 place-items-center rounded-sm border-2 border-transparent text-ink hover:border-black hover:bg-secondary">
+          <Icon n="pencil" />
         </button>
         <button
           onClick={() => setInputLang((l) => (l === "zh" ? "vi" : "zh"))}
           title={t("search.voiceLang")}
-          className="mr-1 shrink-0 rounded-full bg-sea-100 px-2.5 py-1.5 text-xs font-black text-sea-700 hover:bg-sea-200"
+          className="nb-press shadow-[3px_3px_0_#000] mr-1 min-h-9 shrink-0 rounded-sm border-2 border-black bg-buoy px-2 py-1.5 text-xs font-black text-ink hover:bg-secondary"
         >
           {inputLang === "zh" ? "CN" : "VI"}
         </button>
         <button
           onClick={submit}
-          className={`shrink-0 rounded-full bg-gradient-to-r from-coral to-coral-dark font-bold text-white shadow ${compact ? "px-3 py-1.5 text-xs" : "px-4 py-2.5 text-sm sm:px-5"}`}
+          className={`nb-press shrink-0 rounded-sm border-2 border-black bg-coral font-black text-ink shadow-[3px_3px_0_#000] ${compact ? "px-3 py-1.5 text-xs" : "min-h-11 px-3 py-2.5 text-sm sm:px-5"}`}
         >
           {t("search.go")}
         </button>
       </div>
 
       {open && q.trim() && (
-        <div className="glass animate-pop absolute inset-x-0 top-full z-40 mt-2 max-h-[60vh] overflow-y-auto rounded-3xl p-2 scrollbar-thin">
-          {loading && !results.length && <div className="skeleton m-2 h-10 rounded-2xl" />}
+        <div className="glass animate-pop absolute inset-x-0 top-full z-40 mt-2 max-h-[60vh] overflow-y-auto rounded-sm p-2 scrollbar-thin">
+          {loading && !results.length && <div className="skeleton m-2 h-10 rounded-sm" />}
           {!loading && !results.length && !aiOnly.length && !guesses.length && !aiLoading && (
-            <button onClick={askAI} className="w-full rounded-2xl p-3 text-left text-sm text-sea-700 hover:bg-sea-50">
-              {t("search.none")} <b className="text-ai">✨ {t("search.askAi")}</b>
+            <button onClick={askAI} className="w-full rounded-sm p-3 text-left text-sm text-sea-700 hover:bg-sea-50">
+              {t("search.none")} <b className="text-ai"><Icon n="sparkles" /> {t("search.askAi")}</b>
             </button>
           )}
           <ul>
             {results.map((r, i) => <Row key={r.id} item={r} idx={i} />)}
           </ul>
           {(aiOnly.length > 0 || guesses.length > 0 || aiLoading) && (
-            <div className="mt-1 border-t border-sea-200/60 pt-2">
+            <div className="mt-1 border-t border-black pt-2">
               <p className="flex items-center gap-2 px-3 pb-1 text-xs font-bold text-ai">
                 {t("search.ai")}
-                {aiLoading && <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-ai" />}
+                {aiLoading && <span className="typing-dot inline-block h-1.5 w-1.5 rounded-sm bg-ai" />}
               </p>
               <ul>
                 {aiOnly.map((r, i) => <Row key={r.id} item={r} idx={results.length + i} ai />)}
