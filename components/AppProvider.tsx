@@ -5,9 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { LangProvider } from "@/lib/i18n";
 import { lsGet, lsSet, todayKey } from "@/lib/client";
 import { preloadSounds, setSoundEnabled, unlockAudio } from "@/lib/sound";
+import { MotionConfig } from "framer-motion";
 import GlobalLoading from "./GlobalLoading";
 import ConsentGate from "./ConsentGate";
 
+import { Icon } from "@/components/pixel/Pixel";
 export interface Me {
   id: string;
   email: string;
@@ -189,6 +191,8 @@ function Inner({ children }: { children: ReactNode }) {
     <Ctx.Provider
       value={{ user, userLoaded, refreshUser, demo, aiReady, googleAuth, toast, navigate, navNonce, chatIdiom, setChatIdiom, openChat, chatRequest, soundOn, toggleSound, streak }}
     >
+      {/* Chuyển động mặc định: nhanh, theo nhịp bậc kiểu pixel, không nảy; tôn trọng prefers-reduced-motion */}
+      <MotionConfig reducedMotion="user" transition={{ duration: 0.16, ease: (p: number) => Math.floor(p * 4) / 4 }}>
       {children}
       <GlobalLoading active={loading} />
       <ConsentGate enabled={chrome} />
@@ -197,15 +201,16 @@ function Inner({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             role="status"
-            className={`animate-pop pointer-events-auto flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold shadow-xl ${
-              t.kind === "success" ? "bg-gradient-to-r from-sea-600 to-sky-500 text-white" : t.kind === "error" ? "bg-gradient-to-r from-red-600 to-red-500 text-white" : "glass text-sea-900"
+            className={`animate-pop pointer-events-auto flex items-center gap-2 rounded-sm border-3 border-black px-5 py-2.5 text-sm font-bold text-ink shadow-[4px_4px_0_#000] ${
+              t.kind === "success" ? "bg-kelp" : t.kind === "error" ? "bg-reef" : "bg-white"
             }`}
           >
-            <span>{t.kind === "success" ? "✓" : t.kind === "error" ? "⚠️" : "ℹ️"}</span>
+            <Icon n={t.kind === "success" ? "check" : t.kind === "error" ? "warning" : "info"} />
             {t.text}
           </div>
         ))}
       </div>
+      </MotionConfig>
     </Ctx.Provider>
   );
 }

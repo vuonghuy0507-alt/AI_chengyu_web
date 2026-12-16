@@ -9,6 +9,7 @@ import FisherAvatar from "./ocean/FisherAvatar";
 import { detectReplyLang } from "@/lib/langdetect";
 import RichText from "./RichText";
 
+import { Icon } from "@/components/pixel/Pixel";
 interface Msg {
   role: "user" | "assistant";
   content: string;
@@ -108,69 +109,69 @@ export default function ChatWidget() {
         onClick={() => setOpen(true)}
         aria-label={t("chat.title")}
         title={t("chat.title")}
-        className={`wave-hover fixed bottom-5 right-4 z-[90] h-16 w-16 overflow-hidden rounded-full shadow-2xl ring-4 ring-amber-400 transition ${open ? "pointer-events-none scale-75 opacity-0" : "animate-float"}`}
+        className={`nb-press fixed bottom-5 right-4 z-[90] h-16 w-16 rounded-sm border-3 border-black bg-white shadow-[4px_4px_0_#000] ${open ? "pointer-events-none opacity-0" : "animate-float"}`}
       >
         <FisherAvatar className="h-full w-full" />
-        <span className="absolute -right-0.5 -top-0.5 h-4 w-4 rounded-full bg-amber-500 ring-2 ring-white" />
+        <span className="animate-blink absolute -right-1.5 -top-1.5 h-4 w-4 border-2 border-black bg-coral" />
       </button>
 
       {open && (
         <section
           aria-label={t("chat.title")}
-          className="animate-pop fixed inset-x-2 bottom-2 z-[95] flex h-[78vh] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-sea-200 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[600px] sm:w-[400px]"
+          className="animate-pop fixed inset-x-2 bottom-2 z-[95] flex h-[78vh] flex-col overflow-hidden rounded-sm border-3 border-black bg-white shadow-[6px_6px_0_#000] sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[600px] sm:w-[400px]"
         >
-          <header className="relative flex items-center gap-3 bg-gradient-to-r from-[#0C4A6E] to-[#0369A1] px-4 py-3 text-white">
-            <div className="h-11 w-11 overflow-hidden rounded-full ring-2 ring-amber-300">
+          <header className="relative flex items-center gap-3 border-b-3 border-black bg-deep px-4 py-3 text-white">
+            <div className="h-11 w-11 overflow-hidden rounded-sm border-2 border-black bg-white">
               <FisherAvatar className="h-full w-full" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="font-bold">{t("chat.title")}</p>
-              <p className="truncate text-xs text-white/85">
+              <p className="truncate text-xs text-secondary">
                 {chatIdiom ? (
                   <>
                     {t("chat.ctx")}: <span className="font-han font-bold">{chatIdiom.hanzi}</span>{" "}
-                    <button className="underline" onClick={() => setChatIdiom(null)}>✕</button>
+                    <button className="align-middle" onClick={() => setChatIdiom(null)}><Icon n="close" title="×" /></button>
                   </>
                 ) : (
                   <>{t("chat.replyIn")}: {replyLang === "zh" ? t("lang.zh") : t("lang.vi")}</>
                 )}
               </p>
             </div>
-            <button title={t("chat.clear")} onClick={() => { abortRef.current?.abort(); setMessages([]); }} className="rounded-full p-2 hover:bg-white/20">🧽</button>
-            <button title={t("common.close")} onClick={() => setOpen(false)} className="rounded-full p-2 text-lg leading-none hover:bg-white/20">—</button>
+            <button title={t("chat.clear")} onClick={() => { abortRef.current?.abort(); setMessages([]); }} className="nb-press grid h-10 w-10 place-items-center rounded-sm border-2 border-black bg-white text-ink shadow-[2px_2px_0_#000]"><Icon n="eraser" /></button>
+            <button title={t("common.close")} onClick={() => setOpen(false)} className="nb-press grid h-10 w-10 place-items-center rounded-sm border-2 border-black bg-buoy text-lg font-black leading-none text-ink shadow-[2px_2px_0_#000]">—</button>
           </header>
 
-          <div className="scrollbar-thin flex-1 space-y-3 overflow-y-auto bg-gradient-to-b from-sea-50 to-white px-3 py-4 text-sm">
+          <div className="scrollbar-thin flex-1 space-y-3 overflow-y-auto bg-sand px-3 py-4 text-sm">
             <div className="flex gap-2">
-              <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full"><FisherAvatar className="h-full w-full" /></span>
-              <div className="rounded-2xl rounded-tl-sm bg-white px-3 py-2 text-sea-900 shadow-sm ring-1 ring-sea-100">{t("chat.hello")}</div>
+              <span className="h-8 w-8 shrink-0 overflow-hidden rounded-sm border-2 border-black bg-white"><FisherAvatar className="h-full w-full" /></span>
+              <div className="rounded-sm border-2 border-black bg-white px-3 py-2 text-ink shadow-[3px_3px_0_#000]">{t("chat.hello")}</div>
             </div>
             {messages.map((m, i) =>
               m.role === "user" ? (
                 <div key={i} className="flex justify-end">
-                  <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tr-sm bg-gradient-to-br from-sea-500 to-sea-700 px-3 py-2 text-white shadow">{m.content}</div>
+                  <div className="max-w-[85%] whitespace-pre-wrap rounded-sm border-2 border-black bg-primary px-3 py-2 text-ink shadow-[3px_3px_0_#000]">{m.content}</div>
                 </div>
               ) : (
                 <div key={i} className="group flex gap-2">
-                  <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full"><FisherAvatar className="h-full w-full" /></span>
-                  <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-white px-3 py-2 leading-relaxed text-sea-900 shadow-sm ring-1 ring-sea-100">
+                  <span className="h-8 w-8 shrink-0 overflow-hidden rounded-sm border-2 border-black bg-white"><FisherAvatar className="h-full w-full" /></span>
+                  <div className="max-w-[85%] rounded-sm border-2 border-black bg-white px-3 py-2 leading-relaxed text-ink shadow-[3px_3px_0_#000]">
                     {m.content ? (
                       <>
                         <RichText text={m.content} />
                         {!(busy && i === messages.length - 1) && (
                           <button
                             onClick={async () => { if (await copyText(m.content)) toast(t("toast.copied")); }}
-                            className="mt-1 text-xs font-semibold text-sea-600 hover:underline"
+                            className="mt-1 text-xs font-bold text-deep hover:underline"
                           >
-                            📋 {t("chat.copy")}
+                            <Icon n="copy" /> {t("chat.copy")}
                           </button>
                         )}
                       </>
                     ) : (
-                      <span className="flex items-center gap-1 text-sea-600">
+                      <span className="flex items-center gap-1 text-deep">
                         {t("chat.typing")}
                         {[0, 1, 2].map((d) => (
-                          <span key={d} className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-sea-500" style={{ animationDelay: `${d * 0.15}s` }} />
+                          <span key={d} className="typing-dot inline-block h-2 w-2 bg-primary" style={{ animationDelay: `${d * 0.15}s` }} />
                         ))}
                       </span>
                     )}
@@ -181,9 +182,9 @@ export default function ChatWidget() {
             <div ref={endRef} />
           </div>
 
-          <div className="scrollbar-thin flex gap-2 overflow-x-auto border-t border-sea-100 bg-white px-3 py-2">
+          <div className="scrollbar-thin flex gap-2 overflow-x-auto border-t-2 border-black bg-white px-3 py-2">
             {quick.map((q) => (
-              <button key={q} onClick={() => quickFill(q)} disabled={busy} className="shrink-0 rounded-full bg-sea-100 px-3 py-1 text-xs font-semibold text-sea-700 hover:bg-sea-200 disabled:opacity-50">
+              <button key={q} onClick={() => quickFill(q)} disabled={busy} className="nb-press shadow-[3px_3px_0_#000] min-h-9 shrink-0 rounded-sm border-2 border-black bg-buoy px-3 py-1 text-xs font-bold text-ink hover:bg-secondary disabled:opacity-50">
                 {q}
               </button>
             ))}
@@ -199,18 +200,15 @@ export default function ChatWidget() {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
               placeholder={t("chat.ph")}
-              className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl border border-sea-200 bg-sea-50 px-3 py-2.5 text-sm outline-none focus:border-sea-500 focus:ring-2 focus:ring-sea-200"
+              className="max-h-28 min-h-11 flex-1 resize-none rounded-sm border-2 border-black bg-sand px-3 py-2.5 text-sm outline-none focus:border-primary"
             />
             <button
               type="submit"
               disabled={busy || !input.trim()}
               aria-label="Gửi"
-              className="grid h-11 w-11 place-items-center rounded-full bg-amber-500 text-white shadow-md hover:bg-amber-600 transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-40"
+              className="nb-press grid h-11 w-11 place-items-center rounded-sm border-2 border-black bg-coral text-ink shadow-[3px_3px_0_#000] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 12c3-3 5-3 8 0s5 3 8 0" />
-                <path d="M14 6l6 6-6 6" />
-              </svg>
+              <Icon n="send" className="h-5 w-5" />
             </button>
           </form>
         </section>
