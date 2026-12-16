@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { useLang } from "@/lib/i18n";
 import { copyText } from "@/lib/client";
 import { useApp } from "./AppProvider";
-import { Dolphin, OctoMascot } from "./Decor";
+import FisherAvatar from "./ocean/FisherAvatar";
+import { detectReplyLang } from "@/lib/langdetect";
 import RichText from "./RichText";
 
 interface Msg {
@@ -15,7 +16,7 @@ interface Msg {
 
 export default function ChatWidget() {
   const pathname = usePathname();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { chatIdiom, setChatIdiom, chatRequest, toast, user } = useApp();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -49,7 +50,9 @@ export default function ChatWidget() {
     setTimeout(() => inputRef.current?.focus(), 150);
   }, [chatRequest]);
 
-  if (pathname === "/login" || pathname === "/signup" || !user) return null;
+  if (["/login", "/signup", "/reset-password", "/terms", "/privacy"].includes(pathname) || !user) return null;
+  const lastUser = [...messages].reverse().find((m) => m.role === "user");
+  const replyLang = detectReplyLang(input || lastUser?.content || "", lang).lang;
 
   const send = async (textArg?: string) => {
     const text = (textArg ?? input).trim();
@@ -64,7 +67,7 @@ export default function ChatWidget() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: next, idiomId: chatIdiom?.id }),
+        body: JSON.stringify({ messages: next, idiomId: chatIdiom?.id, uiLang: lang }),
         signal: ac.signal,
       });
       if (!res.ok || !res.body) throw new Error(String(res.status));
@@ -89,44 +92,36 @@ export default function ChatWidget() {
 
   const quick = [t("chat.q1"), t("chat.q2"), t("chat.q3"), t("chat.q4")];
   const quickFill = (q: string) => {
-    const name = chatIdiom?.hanzi;
-    if (q === t("chat.q1")) setInput(name ? `Phân biệt ${name} với thành ngữ gần nghĩa của nó` : "Phân biệt 画蛇添足 và 多此一举");
-    else if (q === t("chat.q2")) send(name ? `Cho mình 3 ví dụ với ${name} (kèm pinyin và dịch)` : "Cho mình ví dụ với thành ngữ 守株待兔");
-    else if (q === t("chat.q3")) setInput(`Kiểm tra giúp mình câu này: `);
-    else send(name ? `Kể điển tích của ${name}` : "Kể điển tích của thành ngữ 画蛇添足");
+    const name = chatIdiom?.hanzi || "画蛇添足";
+    if (q === t("chat.q1")) setInput(t("chat.p1").replace("{w}", name));
+    else if (q === t("chat.q2")) send(t("chat.p2").replace("{w}", name));
+    else if (q === t("chat.q3")) setInput(t("chat.p3"));
+    else send(t("chat.p4").replace("{w}", name));
     inputRef.current?.focus();
   };
 
+
   return (
     <>
-      {/* 2 nút nổi xếp dọc: bong bóng chat + linh vật */}
-      <div className={`fixed bottom-5 right-4 z-[90] flex flex-col items-center gap-3 transition ${open ? "pointer-events-none scale-75 opacity-0" : ""}`}>
-        <button
-          onClick={() => setOpen(true)}
-          aria-label="Mở chat AI"
-          className="wave-hover relative grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-sea-500 to-sea-700 text-2xl text-white shadow-xl ring-4 ring-white"
-        >
-          💬
-          <span className="absolute -right-1 -top-1 h-4 w-4 rounded-full bg-coral ring-2 ring-white" />
-        </button>
-        <button
-          onClick={() => setOpen(true)}
-          aria-label="Cá Heo AI"
-          className="wave-hover animate-float relative h-16 w-16 rounded-full bg-gradient-to-br from-fuchsia-100 to-sea-100 p-1 shadow-xl ring-4 ring-white"
-        >
-          <OctoMascot className="h-full w-full" />
-          <span className="ai-badge absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full px-1.5 text-[10px] font-bold">24/7</span>
-        </button>
-      </div>
+      {/* MỘT nút chat duy nhất: bác ngư dân */}
+      <button
+        onClick={() => setOpen(true)}
+        aria-label={t("chat.title")}
+        title={t("chat.title")}
+        className={`wave-hover fixed bottom-5 right-4 z-[90] h-16 w-16 overflow-hidden rounded-full shadow-2xl ring-4 ring-amber-400 transition ${open ? "pointer-events-none scale-75 opacity-0" : "animate-float"}`}
+      >
+        <FisherAvatar className="h-full w-full" />
+        <span className="absolute -right-0.5 -top-0.5 h-4 w-4 rounded-full bg-amber-500 ring-2 ring-white" />
+      </button>
 
       {open && (
         <section
           aria-label={t("chat.title")}
           className="animate-pop fixed inset-x-2 bottom-2 z-[95] flex h-[78vh] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-sea-200 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[600px] sm:w-[400px]"
         >
-          <header className="relative flex items-center gap-3 bg-gradient-to-r from-sea-600 to-cyan-500 px-4 py-3 text-white">
-            <div className="h-11 w-11 rounded-full bg-white/90 p-1">
-              <OctoMascot className="h-full w-full" />
+          <header className="relative flex items-center gap-3 bg-gradient-to-r from-[#0C4A6E] to-[#0369A1] px-4 py-3 text-white">
+            <div className="h-11 w-11 overflow-hidden rounded-full ring-2 ring-amber-300">
+              <FisherAvatar className="h-full w-full" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="font-bold">{t("chat.title")}</p>
@@ -137,17 +132,17 @@ export default function ChatWidget() {
                     <button className="underline" onClick={() => setChatIdiom(null)}>✕</button>
                   </>
                 ) : (
-                  "Gemini · 成语之洋"
+                  <>{t("chat.replyIn")}: {replyLang === "zh" ? t("lang.zh") : t("lang.vi")}</>
                 )}
               </p>
             </div>
             <button title={t("chat.clear")} onClick={() => { abortRef.current?.abort(); setMessages([]); }} className="rounded-full p-2 hover:bg-white/20">🧽</button>
-            <button title="Thu nhỏ" onClick={() => setOpen(false)} className="rounded-full p-2 text-lg leading-none hover:bg-white/20">—</button>
+            <button title={t("common.close")} onClick={() => setOpen(false)} className="rounded-full p-2 text-lg leading-none hover:bg-white/20">—</button>
           </header>
 
           <div className="scrollbar-thin flex-1 space-y-3 overflow-y-auto bg-gradient-to-b from-sea-50 to-white px-3 py-4 text-sm">
             <div className="flex gap-2">
-              <Dolphin className="h-8 w-10 shrink-0" />
+              <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full"><FisherAvatar className="h-full w-full" /></span>
               <div className="rounded-2xl rounded-tl-sm bg-white px-3 py-2 text-sea-900 shadow-sm ring-1 ring-sea-100">{t("chat.hello")}</div>
             </div>
             {messages.map((m, i) =>
@@ -157,7 +152,7 @@ export default function ChatWidget() {
                 </div>
               ) : (
                 <div key={i} className="group flex gap-2">
-                  <Dolphin className="h-8 w-10 shrink-0" />
+                  <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full"><FisherAvatar className="h-full w-full" /></span>
                   <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-white px-3 py-2 leading-relaxed text-sea-900 shadow-sm ring-1 ring-sea-100">
                     {m.content ? (
                       <>
@@ -210,7 +205,7 @@ export default function ChatWidget() {
               type="submit"
               disabled={busy || !input.trim()}
               aria-label="Gửi"
-              className="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br from-coral to-coral-dark text-white shadow-md transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-40"
+              className="grid h-11 w-11 place-items-center rounded-full bg-amber-500 text-white shadow-md hover:bg-amber-600 transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M4 12c3-3 5-3 8 0s5 3 8 0" />

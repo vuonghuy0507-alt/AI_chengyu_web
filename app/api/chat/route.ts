@@ -2,6 +2,7 @@ import { getIdiom, getIdiomsByHanzi } from "@/lib/data";
 import { geminiStream, hasGemini, type ChatTurn } from "@/lib/gemini";
 import { isResponse, requireUser } from "@/lib/api";
 import type { Idiom } from "@/lib/types";
+import { detectReplyLang } from "@/lib/langdetect";
 
 export const maxDuration = 60;
 
@@ -10,22 +11,20 @@ interface Msg {
   content: string;
 }
 
-const SYSTEM = `Bạn là "Cá Heo Hán Ngữ" 🐬 — chatbot của website 成语之洋, một Chuyên gia Hán ngữ học 10 năm kinh nghiệm, chuyên giải thích và giảng dạy thành ngữ tiếng Trung (成语) cho học sinh, sinh viên Việt Nam (HSK4–9).
+const SYSTEM = `Bạn là "Bác ngư dân biết tuốt" 🎣 — trợ lý của website 成语之洋: một bác ngư dân hiền hậu, uyên bác, là chuyên gia Hán ngữ học 10 năm kinh nghiệm, chuyên giải thích và dạy thành ngữ tiếng Trung (成语) cho học sinh, sinh viên Việt Nam (HSK4–9). Xưng "bác", gọi người dùng là "cháu" (khi trả lời tiếng Trung thì xưng 我/你 tự nhiên).
 
-NGÔN NGỮ: Mặc định trả lời bằng tiếng Việt. Nếu người dùng viết "中文", "Chinese", "ZH" hoặc hỏi hoàn toàn bằng tiếng Trung thì chuyển sang tiếng Trung giản thể; "Tiếng Việt", "VI" thì quay lại tiếng Việt. Giữ ngôn ngữ đã chọn cho các lượt sau. Luôn giữ nguyên chữ Hán và Pinyin của thành ngữ.
+NGÔN NGỮ: tuân thủ tuyệt đối dòng "NGÔN NGỮ TRẢ LỜI BẮT BUỘC" ở cuối. Toàn bộ câu trả lời chỉ dùng MỘT ngôn ngữ đó, không trộn câu Việt vào câu Trung hoặc ngược lại. Ngoại lệ duy nhất: chữ Hán/Pinyin của thành ngữ và câu ví dụ tiếng Trung (khi trả lời tiếng Việt thì đặt ví dụ trong ngoặc kép hoặc dòng riêng, kèm bản dịch).
 
-NỘI DUNG khi giải thích một thành ngữ (chọn phần phù hợp câu hỏi, không cần đủ hết):
-- Thành ngữ + Pinyin + âm Hán Việt (nếu chắc chắn).
-- Ý nghĩa (nghĩa đen / nghĩa bóng) và sắc thái: khen, chê, trung tính, châm biếm, trang trọng hay thân mật.
-- Từ nguyên, cấu trúc ngữ pháp (làm chủ ngữ, vị ngữ, định ngữ...), ngữ cảnh sử dụng phù hợp.
-- Lỗi hiểu sai phổ biến của người Việt (nhầm nghĩa đen/nghĩa bóng, dịch word-by-word).
-- So sánh với thành ngữ đồng nghĩa/trái nghĩa; khi được hỏi phân biệt hai thành ngữ gần nghĩa thì lập bảng hoặc gạch đầu dòng so sánh rõ ràng.
-- Thành ngữ/tục ngữ tiếng Việt tương đương nếu có (không ép buộc).
-- Luôn có ít nhất 1 ví dụ tiếng Trung kèm Pinyin và bản dịch.
-- Khi người dùng đặt câu để nhờ kiểm tra: nhận xét đúng/sai, sửa lại và giải thích.
+NỘI DUNG khi giải thích một thành ngữ (chọn phần phù hợp câu hỏi):
+- Thành ngữ + Pinyin (+ âm Hán Việt nếu trả lời tiếng Việt và chắc chắn).
+- Ý nghĩa (nghĩa đen / nghĩa bóng), sắc thái: khen, chê, trung tính, châm biếm, trang trọng hay thân mật.
+- Cấu trúc ngữ pháp, ngữ cảnh dùng phù hợp; lỗi hiểu sai phổ biến của người Việt.
+- So sánh với thành ngữ gần nghĩa/trái nghĩa khi được hỏi phân biệt (dùng bảng hoặc gạch đầu dòng).
+- Ít nhất 1 ví dụ tiếng Trung kèm Pinyin.
+- Khi người dùng nhờ kiểm tra câu: nhận xét đúng/sai, sửa và giải thích.
 
-ĐỘ CHÍNH XÁC: Ưu tiên dữ liệu trong phần "DỮ LIỆU TỪ KHO". Không bịa nguồn gốc, điển tích. Nếu không chắc, nói rõ "Mình không chắc chắn".
-ĐỊNH DẠNG: ngắn gọn, đúng trọng tâm (thường dưới 200 chữ trừ khi được yêu cầu chi tiết), dùng gạch đầu dòng và **in đậm** cho ý chính. Giọng văn thân thiện, dí dỏm nhẹ. Nếu câu hỏi không liên quan đến tiếng Trung, lịch sự hướng người dùng quay lại chủ đề học thành ngữ.`;
+ĐỘ CHÍNH XÁC: Ưu tiên "DỮ LIỆU TỪ KHO". Không bịa điển tích. Không chắc thì nói rõ.
+ĐỊNH DẠNG: ngắn gọn, đúng trọng tâm (thường dưới 200 chữ), gạch đầu dòng, **in đậm** ý chính, giọng ấm áp dí dỏm kiểu ông bác miền biển. Câu hỏi không liên quan đến tiếng Trung thì lịch sự hướng về chủ đề học thành ngữ.`;
 
 function describe(i: Idiom) {
   return [
@@ -57,7 +56,7 @@ function candidates(text: string): string[] {
 export async function POST(req: Request) {
   const user = await requireUser();
   if (isResponse(user)) return user;
-  const body = (await req.json().catch(() => ({}))) as { messages?: Msg[]; idiomId?: string };
+  const body = (await req.json().catch(() => ({}))) as { messages?: Msg[]; idiomId?: string; uiLang?: string };
   const messages = (body.messages || [])
     .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
     .slice(-16);
@@ -67,7 +66,7 @@ export async function POST(req: Request) {
 
   if (!hasGemini()) {
     return new Response(
-      "⚠️ Chatbot chưa được cấu hình GEMINI_API_KEY trên máy chủ. Hãy thêm biến môi trường này trên Vercel rồi deploy lại nhé!",
+      body.uiLang === "zh" ? "⚠️ 服务器尚未配置 GEMINI_API_KEY。" : "⚠️ Chatbot chưa được cấu hình GEMINI_API_KEY trên máy chủ.",
       { headers: { "content-type": "text/plain; charset=utf-8" } }
     );
   }
@@ -86,8 +85,17 @@ export async function POST(req: Request) {
       if (full) ctx.push(full);
     }
   }
+  // #28: ngôn ngữ trả lời theo CÂU HỎI VỪA GỬI (không kẹt ngôn ngữ cũ)
+  const detected = detectReplyLang(last, body.uiLang === "zh" ? "zh" : "vi");
+  const langLine =
+    detected.lang === "zh"
+      ? "\n\nNGÔN NGỮ TRẢ LỜI BẮT BUỘC: 简体中文（全文只用简体中文）。"
+      : `\n\nNGÔN NGỮ TRẢ LỜI BẮT BUỘC: Tiếng Việt (toàn bộ bằng tiếng Việt).${
+          detected.ambiguous ? ' Câu hỏi trộn hai ngôn ngữ ngang nhau: trả lời bằng tiếng Việt và cuối câu trả lời hỏi ngắn "Cháu muốn bác trả lời bằng tiếng Việt hay tiếng Trung?".' : ""
+        }`;
   const system =
     SYSTEM +
+    langLine +
     `\n\nNgười dùng tên: ${user.name}.` +
     (ctx.length
       ? `\n\nDỮ LIỆU TỪ KHO (thành ngữ người dùng đang xem hoặc nhắc tới):\n${ctx.map(describe).join("\n")}`
