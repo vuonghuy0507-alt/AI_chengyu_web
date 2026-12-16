@@ -5,5 +5,8 @@ import { hasGemini } from "@/lib/gemini";
 
 export async function GET() {
   const user = await getUser();
-  return NextResponse.json({ user, demo: IS_DEMO, ai: hasGemini() });
+  return NextResponse.json(
+    { user, demo: IS_DEMO, ai: hasGemini(), google: process.env.NEXT_PUBLIC_AUTH_GOOGLE === "1" },
+    { headers: { "cache-control": "no-store" } }
+  );
 }
