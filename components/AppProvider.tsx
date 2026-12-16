@@ -3,12 +3,17 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { LangProvider } from "@/lib/i18n";
-import OceanLoader from "./OceanLoader";
+import { lsGet, lsSet, todayKey } from "@/lib/client";
+import { preloadSounds, setSoundEnabled, unlockAudio } from "@/lib/sound";
+import GlobalLoading from "./GlobalLoading";
+import ConsentGate from "./ConsentGate";
 
 export interface Me {
   id: string;
   email: string;
   name: string;
+  avatar_url: string | null;
+  created_at: string | null;
 }
 type ToastKind = "success" | "error" | "info";
 interface Toast {
@@ -20,18 +25,29 @@ interface ChatIdiom {
   id: string;
   hanzi: string;
 }
+export interface Streak {
+  count: number;
+  best: number;
+}
 
 interface AppCtx {
   user: Me | null;
   userLoaded: boolean;
+  refreshUser: () => Promise<void>;
   demo: boolean;
   aiReady: boolean;
+  googleAuth: boolean;
   toast: (text: string, kind?: ToastKind) => void;
   navigate: (href: string) => void;
+  /** Tăng mỗi khi bấm lại tab của trang hiện tại -> trang được dựng lại về trạng thái gốc */
+  navNonce: number;
   chatIdiom: ChatIdiom | null;
   setChatIdiom: (i: ChatIdiom | null) => void;
   openChat: (prefill?: string) => void;
   chatRequest: { text: string; n: number } | null;
+  soundOn: boolean;
+  toggleSound: () => void;
+  streak: Streak | null;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -41,6 +57,8 @@ export function useApp() {
   return c;
 }
 
+const NO_CHROME = ["/login", "/signup", "/reset-password", "/terms", "/privacy"];
+
 function Inner({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -48,24 +66,79 @@ function Inner({ children }: { children: ReactNode }) {
   const [userLoaded, setUserLoaded] = useState(false);
   const [demo, setDemo] = useState(false);
   const [aiReady, setAiReady] = useState(true);
+  const [googleAuth, setGoogleAuth] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [chatIdiom, setChatIdiom] = useState<ChatIdiom | null>(null);
   const [chatRequest, setChatRequest] = useState<{ text: string; n: number } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [navNonce, setNavNonce] = useState(0);
+  const [soundOn, setSoundOn] = useState(true);
+  const [streak, setStreak] = useState<Streak | null>(null);
   const navStart = useRef(0);
   const target = useRef<string | null>(null);
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const d = await fetch("/api/me", { cache: "no-store" }).then((r) => r.json());
+      setUser(d.user || null);
+      setDemo(!!d.demo);
+      setAiReady(!!d.ai);
+      setGoogleAuth(!!d.google);
+    } catch {}
+    setUserLoaded(true);
+  }, []);
+
   useEffect(() => {
-    fetch("/api/me")
+    void refreshUser();
+  }, [refreshUser, pathname === "/login"]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Streak: cập nhật 1 lần mỗi phiên khi đã đăng nhập
+  useEffect(() => {
+    if (!user) return;
+    const today = todayKey();
+    const localKey = `chengyu:streak:${user.id}`;
+    fetch("/api/streak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ today }) })
       .then((r) => r.json())
       .then((d) => {
-        setUser(d.user || null);
-        setDemo(!!d.demo);
-        setAiReady(!!d.ai);
+        if (d.available) return setStreak({ count: d.count, best: d.best });
+        // Chưa chạy migration 003 -> đếm tạm trong trình duyệt
+        const s = lsGet<{ last: string; count: number; best: number } | null>(localKey, null);
+        const y = new Date();
+        y.setDate(y.getDate() - 1);
+        const yKey = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
+        let next = { last: today, count: 1, best: 1 };
+        if (s?.last === today) next = s;
+        else if (s?.last === yKey) next = { last: today, count: s.count + 1, best: Math.max(s.best, s.count + 1) };
+        else if (s) next = { last: today, count: 1, best: s.best };
+        lsSet(localKey, next);
+        setStreak({ count: next.count, best: next.best });
       })
-      .catch(() => {})
-      .finally(() => setUserLoaded(true));
-  }, [pathname === "/login"]); // eslint-disable-line react-hooks/exhaustive-deps
+      .catch(() => {});
+  }, [user]);
+
+  // Âm thanh: bật/tắt nhớ trong trình duyệt; chỉ phát sau thao tác đầu tiên
+  useEffect(() => {
+    const on = lsGet<boolean>("chengyu:sound", true);
+    setSoundOn(on);
+    setSoundEnabled(on);
+    preloadSounds();
+    const unlock = () => unlockAudio();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+  const toggleSound = useCallback(() => {
+    setSoundOn((v) => {
+      const n = !v;
+      lsSet("chengyu:sound", n);
+      setSoundEnabled(n);
+      if (n) unlockAudio();
+      return n;
+    });
+  }, []);
 
   const toast = useCallback((text: string, kind: ToastKind = "success") => {
     const id = Date.now() + Math.random();
@@ -73,11 +146,19 @@ function Inner({ children }: { children: ReactNode }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2800);
   }, []);
 
-  // Chuyển trang kèm màn hình chờ "成风破浪，语你前行"
+  /**
+   * Điều hướng có màn hình chờ thuyền.
+   * Bấm lại tab của chính trang đang mở -> về trạng thái gốc của trang (vd. /polish quay lại 2 lựa chọn).
+   */
   const navigate = useCallback(
     (href: string) => {
       const path = href.split("?")[0];
-      if (path === pathname && !href.includes("?")) return;
+      if (path === pathname) {
+        router.push(href);
+        setNavNonce((n) => n + 1);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
       navStart.current = Date.now();
       target.current = path;
       setLoading(true);
@@ -89,48 +170,50 @@ function Inner({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!loading) return;
     if (target.current && pathname !== target.current && !pathname.startsWith(target.current)) return;
-    const wait = Math.max(0, 1100 - (Date.now() - navStart.current));
+    // tải xong -> thuyền lướt đi ngay (không giữ lâu)
+    const wait = Math.max(0, 650 - (Date.now() - navStart.current));
     const t = setTimeout(() => setLoading(false), wait);
     return () => clearTimeout(t);
   }, [pathname, loading]);
-
-  // Chốt an toàn: không bao giờ kẹt màn hình chờ
   useEffect(() => {
     if (!loading) return;
     const t = setTimeout(() => setLoading(false), 6000);
     return () => clearTimeout(t);
   }, [loading]);
 
-  const openChat = useCallback((prefill?: string) => {
-    setChatRequest({ text: prefill || "", n: Date.now() });
-  }, []);
+  const openChat = useCallback((prefill?: string) => setChatRequest({ text: prefill || "", n: Date.now() }), []);
+
+  const chrome = !NO_CHROME.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
   return (
     <Ctx.Provider
-      value={{ user, userLoaded, demo, aiReady, toast, navigate, chatIdiom, setChatIdiom, openChat, chatRequest }}
+      value={{ user, userLoaded, refreshUser, demo, aiReady, googleAuth, toast, navigate, navNonce, chatIdiom, setChatIdiom, openChat, chatRequest, soundOn, toggleSound, streak }}
     >
       {children}
-      {loading && <OceanLoader overlay />}
+      <GlobalLoading active={loading} />
+      <ConsentGate enabled={chrome} />
       <div className="pointer-events-none fixed left-1/2 top-20 z-[200] flex -translate-x-1/2 flex-col items-center gap-2">
         {toasts.map((t) => (
           <div
             key={t.id}
             role="status"
             className={`animate-pop pointer-events-auto flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold shadow-xl ${
-              t.kind === "success"
-                ? "bg-gradient-to-r from-sea-600 to-cyan-500 text-white"
-                : t.kind === "error"
-                  ? "bg-gradient-to-r from-coral-dark to-coral text-white"
-                  : "glass text-sea-900"
+              t.kind === "success" ? "bg-gradient-to-r from-sea-600 to-sky-500 text-white" : t.kind === "error" ? "bg-gradient-to-r from-red-600 to-red-500 text-white" : "glass text-sea-900"
             }`}
           >
-            <span>{t.kind === "success" ? "🐬" : t.kind === "error" ? "🦀" : "🐚"}</span>
+            <span>{t.kind === "success" ? "✓" : t.kind === "error" ? "⚠️" : "ℹ️"}</span>
             {t.text}
           </div>
         ))}
       </div>
     </Ctx.Provider>
   );
+}
+
+/** Bọc nội dung trang: đổi key khi bấm lại tab hiện tại -> trang về trạng thái gốc */
+export function PageShell({ children }: { children: ReactNode }) {
+  const { navNonce } = useApp();
+  return <div key={navNonce}>{children}</div>;
 }
 
 export default function AppProvider({ children }: { children: ReactNode }) {

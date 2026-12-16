@@ -4,43 +4,52 @@ import { geminiJSON, hasGemini } from "@/lib/gemini";
 import { hanvietOf } from "@/lib/hanviet";
 import { isResponse, requireUser } from "@/lib/api";
 
-const FALLBACK_WISHES = [
-  "Hôm nay câu được “{w}” — chúc bạn học đâu nhớ đó, cá to cá nhỏ gì cũng dính câu!",
-  "Ngư phủ báo tin: “{w}” đã cắn câu. Chúc bạn một ngày thuận buồm xuôi gió, HSK lên level như diều gặp gió!",
-  "Thông điệp của biển cả: hãy nhớ “{w}”, và nhớ uống đủ nước — cá còn phải uống mà!",
-  "Bạn vừa kéo lên “{w}”! Chúc hôm nay deadline ngoan như cá vàng, còn bạn thông minh như cá heo.",
-];
+const FALLBACK = {
+  vi: [
+    "Hôm nay bác ngư dân kéo lên “{w}” — chúc bạn học đâu nhớ đó, ra khơi là có cá!",
+    "Thông điệp của biển: nhớ “{w}”, và nhớ uống đủ nước — cá còn phải uống mà!",
+    "Lưới đầy rồi! Chúc bạn một ngày thuận buồm xuôi gió cùng “{w}”.",
+  ],
+  zh: ["今天渔夫钓到了“{w}”——祝你学一个记一个，出海必有收获！", "大海的寄语：记住“{w}”，也记得多喝水哦！", "满载而归！愿你今天一帆风顺，与“{w}”同行。"],
+};
 
-export async function POST() {
+/**
+ * Câu cá thành ngữ: thành ngữ lấy NGẪU NHIÊN TỪ KHO Supabase (không để AI bịa),
+ * giữ nguyên chữ Hán; AI chỉ viết câu chúc theo ngôn ngữ giao diện.
+ */
+export async function POST(req: Request) {
   const user = await requireUser();
   if (isResponse(user)) return user;
+  const { lang } = (await req.json().catch(() => ({}))) as { lang?: string };
+  const zh = lang === "zh";
   const idiom = await randomIdiom();
   if (!idiom) return NextResponse.json({ error: "Kho thành ngữ đang trống" }, { status: 404 });
 
-  let meaning = idiom.meaning_vn || "";
-  let wish = FALLBACK_WISHES[Math.floor(Math.random() * FALLBACK_WISHES.length)].replace("{w}", idiom.hanzi);
-
+  const pool = zh ? FALLBACK.zh : FALLBACK.vi;
+  let wish = pool[Math.floor(Math.random() * pool.length)].replace("{w}", idiom.hanzi);
   if (hasGemini()) {
     try {
-      const r = await geminiJSON<{ meaning_vn: string; wish: string }>({
+      const r = await geminiJSON<{ wish: string }>({
         temperature: 1,
-        prompt: `Thành ngữ tiếng Trung hôm nay: ${idiom.hanzi} (${idiom.pinyin}).
-释义: ${idiom.meaning_cn || ""}
-Nghĩa tiếng Việt (nếu có): ${idiom.meaning_vn || "chưa có"}
-Người dùng ${user.name} là học sinh/sinh viên Việt Nam học tiếng Trung vừa "câu" được thành ngữ này trong trò chơi câu cá buổi sáng.
-Hãy trả về JSON: {"meaning_vn":"nghĩa tiếng Việt ngắn gọn (giữ nguyên nếu đã có)","wish":"1 câu chúc tiếng Việt hài hước, dí dỏm, tích cực (tối đa 40 từ) chơi chữ dựa trên ý nghĩa thành ngữ, có thể thêm 1 emoji biển"}`,
+        prompt: zh
+          ? `今日成语：${idiom.hanzi}（${idiom.pinyin}）。释义：${idiom.meaning_cn || ""}
+用户${user.name}是学习中文的越南学生，刚在“出海钓成语”游戏中钓到这个成语。请写一句幽默、积极的简体中文祝福语（不超过40字），巧妙结合成语含义，可加一个海洋表情符号。只用中文。
+只返回JSON：{"wish":"..."}`
+          : `Thành ngữ hôm nay: ${idiom.hanzi} (${idiom.pinyin}). Nghĩa: ${idiom.meaning_vn || idiom.meaning_cn || ""}
+Người dùng ${user.name} là học sinh Việt Nam học tiếng Trung, vừa "câu" được thành ngữ này trong trò chơi Ra khơi câu thành ngữ.
+Viết 1 câu chúc tiếng Việt hài hước, tích cực (tối đa 40 từ), chơi chữ dựa trên ý nghĩa thành ngữ, có thể thêm 1 emoji biển. Chỉ dùng tiếng Việt (được nhắc nguyên chữ Hán của thành ngữ).
+Chỉ trả về JSON: {"wish":"..."}`,
       });
       if (r?.wish) wish = r.wish;
-      if (!meaning && r?.meaning_vn) meaning = r.meaning_vn;
     } catch (e) {
       console.error("Daily AI lỗi:", e);
     }
   }
-  if (!meaning) meaning = idiom.meaning_cn || "";
 
   return NextResponse.json({
-    idiom: { id: idiom.id, hanzi: idiom.hanzi, pinyin: idiom.pinyin, meaning_vn: meaning, hsk_level: idiom.hsk_level },
+    idiom: { id: idiom.id, hanzi: idiom.hanzi, pinyin: idiom.pinyin, meaning_vn: idiom.meaning_vn || "", meaning_cn: idiom.meaning_cn || "", hsk_level: idiom.hsk_level },
     hanviet: hanvietOf(idiom.hanzi, idiom.pinyin),
     wish,
+    lang: zh ? "zh" : "vi",
   });
 }
