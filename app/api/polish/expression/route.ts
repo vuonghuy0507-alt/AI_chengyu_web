@@ -15,8 +15,8 @@ interface AiPick {
   context_bad?: string;
 }
 
-function toItem(i: Idiom, ai?: AiPick): ExprItem {
-  const ex = splitPipe(i.example_vi)[0];
+function toItem(i: Idiom, ai?: AiPick, zh = false): ExprItem {
+  const ex = zh ? splitPipe(i.example_hanzi)[0]?.replace(/[～~]/g, i.hanzi) : splitPipe(i.example_vi)[0];
   return {
     id: String(i.id),
     hanzi: i.hanzi,
@@ -24,8 +24,8 @@ function toItem(i: Idiom, ai?: AiPick): ExprItem {
     hanviet: hanvietOf(i.hanzi, i.pinyin),
     meaning_vn: i.meaning_vn || "",
     cn_explain: ai?.cn_explain || i.meaning_cn || "",
-    context_good: ai?.context_good || (ex ? `Ví dụ: ${ex}` : ""),
-    context_bad: ai?.context_bad || splitPipe(i.confusables)[0] || "",
+    context_good: ai?.context_good || (ex ? `${zh ? "例：" : "Ví dụ: "}${ex}` : ""),
+    context_bad: ai?.context_bad || (zh ? "" : splitPipe(i.confusables)[0] || ""),
     hsk_level: i.hsk_level,
   };
 }
@@ -37,7 +37,8 @@ function toItem(i: Idiom, ai?: AiPick): ExprItem {
 export async function POST(req: Request) {
   const user = await requireUser();
   if (isResponse(user)) return user;
-  const { q } = (await req.json().catch(() => ({}))) as { q?: string };
+  const { q, lang } = (await req.json().catch(() => ({}))) as { q?: string; lang?: string };
+  const zh = lang === "zh";
   const query = (q || "").trim().slice(0, 200);
   if (!query) return errorJson("Hãy nhập điều bạn muốn diễn đạt", 400);
 
@@ -46,7 +47,7 @@ export async function POST(req: Request) {
 
   if (!hasGemini()) {
     const full = await getIdiomsByHanziFull(dbHits.map((d) => d.hanzi));
-    return NextResponse.json({ items: full.slice(0, 4).map((i) => toItem(i)), ai: false });
+    return NextResponse.json({ items: full.slice(0, 4).map((i) => toItem(i, undefined, zh)), ai: false });
   }
 
   let picks: AiPick[] = [];
@@ -61,8 +62,8 @@ ${dbHits.length ? `Một số thành ngữ trong kho có thể liên quan: ${dbH
 Hãy phân tích ý định diễn đạt và đề xuất 10 thành ngữ/cụm 4 chữ Hán phù hợp nhất, sắp xếp từ phù hợp nhất. Ưu tiên các thành ngữ trong danh sách kho nếu thật sự phù hợp.
 Với mỗi thành ngữ, viết:
 - "cn_explain": giải thích ngắn bằng tiếng Trung (1 câu)
-- "context_good": 1 câu tiếng Việt nêu ngữ cảnh NÊN dùng (gắn với ý người dùng muốn diễn đạt)
-- "context_bad": 1 câu tiếng Việt nêu ngữ cảnh KHÔNG nên dùng / dễ dùng sai (sắc thái, đối tượng)
+- "context_good": 1 câu ${zh ? "CHỈ bằng tiếng Trung giản thể" : "CHỈ bằng tiếng Việt"} nêu ngữ cảnh NÊN dùng (gắn với ý người dùng muốn diễn đạt)
+- "context_bad": 1 câu ${zh ? "CHỈ bằng tiếng Trung giản thể" : "CHỈ bằng tiếng Việt"} nêu ngữ cảnh KHÔNG nên dùng / dễ dùng sai (sắc thái, đối tượng)
 Chỉ trả về JSON: {"idioms":[{"hanzi":"","cn_explain":"","context_good":"","context_bad":""}]}`,
     });
     picks = Array.isArray(r?.idioms) ? r.idioms.filter((p) => p && typeof p.hanzi === "string") : [];
@@ -77,14 +78,14 @@ Chỉ trả về JSON: {"idioms":[{"hanzi":"","cn_explain":"","context_good":"",
   const out: ExprItem[] = [];
   for (const p of picks) {
     const row = byHanzi.get(p.hanzi.trim());
-    if (row && !out.some((o) => o.hanzi === row.hanzi)) out.push(toItem(row, p));
+    if (row && !out.some((o) => o.hanzi === row.hanzi)) out.push(toItem(row, p, zh));
     if (out.length >= 4) break;
   }
   // AI lỗi / không trả gì: dùng kết quả từ khóa trong kho
   if (!picks.length) {
     for (const d of dbHits) {
       const row = byHanzi.get(d.hanzi);
-      if (row && !out.some((o) => o.hanzi === row.hanzi)) out.push(toItem(row));
+      if (row && !out.some((o) => o.hanzi === row.hanzi)) out.push(toItem(row, undefined, zh));
       if (out.length >= 4) break;
     }
   }

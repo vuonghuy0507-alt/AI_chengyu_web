@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useLang } from "@/lib/i18n";
+import { useLang, type DictKey } from "@/lib/i18n";
 import { api, copyText, downloadText, lsGet, lsSet, speak } from "@/lib/client";
 import { hskLabel, splitPipe, type Idiom } from "@/lib/types";
 import { useApp } from "@/components/AppProvider";
-import { Bubbles, Dolphin, Shell, Starfish } from "@/components/Decor";
+import { Bubbles, Shell, Starfish } from "@/components/Decor";
+import { RealFish } from "@/components/ocean/SeaLife";
 
 type Item = Idiom & { hanviet: string };
 type Field = "hanzi" | "pinyin" | "hanviet" | "meaning_vn" | "meaning_cn" | "example" | "story";
@@ -16,16 +17,17 @@ interface Custom {
   backNote: string;
 }
 const DEFAULT: Custom = { front: ["hanzi"], back: ["pinyin", "meaning_vn", "example"], frontNote: "", backNote: "" };
-const FIELD_LABEL: Record<Field, string> = {
-  hanzi: "Thành ngữ (chữ Hán)",
-  pinyin: "Pinyin",
-  hanviet: "Âm Hán Việt",
-  meaning_vn: "Nghĩa tiếng Việt",
-  meaning_cn: "Nghĩa tiếng Trung",
-  example: "Ví dụ điển hình",
-  story: "Điển tích (tóm tắt)",
+const FIELD_KEY: Record<Field, DictKey> = {
+  hanzi: "fl.hanzi",
+  pinyin: "fl.pinyin",
+  hanviet: "fl.hanviet",
+  meaning_vn: "fl.meaning_vn",
+  meaning_cn: "fl.meaning_cn",
+  example: "fl.example",
+  story: "fl.story",
 };
-const ALL_FIELDS = Object.keys(FIELD_LABEL) as Field[];
+const ALL_FIELDS = Object.keys(FIELD_KEY) as Field[];
+const DEFAULT_ZH: Custom = { front: ["hanzi"], back: ["pinyin", "meaning_cn", "example"], frontNote: "", backNote: "" };
 
 function fieldValue(i: Item, f: Field): string {
   const ex = splitPipe(i.example_hanzi)[0];
@@ -70,7 +72,7 @@ function FlipCard({ item, custom, big = false, hint }: { item: Item; custom: Cus
     setFlipped(false);
   }, [item.id]);
   return (
-    <div className={`flip-scene ${big ? "h-[420px]" : "h-72"} w-full cursor-pointer`} onClick={() => setFlipped((f) => !f)} role="button" aria-label="Lật thẻ">
+    <div className={`flip-scene ${big ? "h-[420px]" : "h-72"} w-full cursor-pointer`} onClick={() => setFlipped((f) => !f)} role="button" aria-label={hint}>
       <div className={`flip-inner h-full w-full ${flipped ? "flipped" : ""}`}>
         <div className="flip-face water-card overflow-hidden rounded-[1.75rem]">
           <Bubbles count={5} className="opacity-50" />
@@ -107,7 +109,7 @@ function CustomizeModal({ item, value, onSave, onClose }: { item: Item; value: C
                 {ALL_FIELDS.map((f) => (
                   <label key={f} className={`cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold ring-1 transition ${c[side].includes(f) ? "bg-sea-600 text-white ring-sea-600" : "bg-white text-sea-700 ring-sea-200"}`}>
                     <input type="checkbox" className="sr-only" checked={c[side].includes(f)} onChange={() => toggle(side, f)} />
-                    {FIELD_LABEL[f]}
+                    {t(FIELD_KEY[f])}
                   </label>
                 ))}
               </div>
@@ -116,7 +118,7 @@ function CustomizeModal({ item, value, onSave, onClose }: { item: Item; value: C
                 value={side === "front" ? c.frontNote : c.backNote}
                 onChange={(e) => setC((x) => ({ ...x, [side === "front" ? "frontNote" : "backNote"]: e.target.value }))}
                 rows={3}
-                placeholder="VD: Mẹo nhớ — vẽ rắn mà thêm chân là thừa!"
+                placeholder={t("f.notePh")}
                 className="w-full rounded-2xl border border-sea-200 bg-white p-3 text-sm outline-none focus:border-sea-500"
               />
               <div className="mt-3 h-56 overflow-hidden rounded-3xl bg-gradient-to-br from-white to-sea-50 ring-1 ring-sea-200">
@@ -135,7 +137,7 @@ function CustomizeModal({ item, value, onSave, onClose }: { item: Item; value: C
 }
 
 export default function FlashcardsPage() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { user, toast, navigate } = useApp();
   const [items, setItems] = useState<Item[] | null>(null);
   const [customs, setCustoms] = useState<Record<string, Custom>>({});
@@ -151,7 +153,7 @@ export default function FlashcardsPage() {
     if (key) setCustoms(lsGet<Record<string, Custom>>(key, {}));
   }, [key]);
 
-  const customOf = useCallback((id: string) => customs[id] || DEFAULT, [customs]);
+  const customOf = useCallback((id: string) => customs[id] || (lang === "zh" ? DEFAULT_ZH : DEFAULT), [customs, lang]);
 
   const saveCustom = (id: string, c: Custom | null) => {
     const next = { ...customs };
@@ -160,7 +162,7 @@ export default function FlashcardsPage() {
     setCustoms(next);
     if (key) lsSet(key, next);
     setEditing(null);
-    toast(c ? "Đã lưu cấu hình thẻ 🎨" : "Đã khôi phục mặc định", c ? "success" : "info");
+    toast(c ? t("f.savedCfg") : t("f.resetDone"), c ? "success" : "info");
   };
 
   const textOf = (i: Item) => {
@@ -170,7 +172,7 @@ export default function FlashcardsPage() {
   };
 
   const remove = async (i: Item) => {
-    if (!confirmDelete(i.hanzi)) return;
+    if (!window.confirm(t("f.confirmDel").replace("{w}", i.hanzi))) return;
     try {
       await api("/api/save", { json: { idiomId: i.id, save: false } });
       setItems((xs) => (xs || []).filter((x) => x.id !== i.id));
@@ -204,10 +206,10 @@ export default function FlashcardsPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 pb-28 pt-8">
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <Dolphin className="h-12 w-16 animate-float" />
+        <RealFish className="h-10 w-20 animate-float" body={["#FDE68A", "#D97706"]} />
         <div className="flex-1">
-          <h1 className="font-display text-3xl font-black text-sea-800">{t("f.title")}</h1>
-          <p className="text-sm text-sea-700">{items ? `${items.length} thẻ` : t("common.loading")}</p>
+          <h1 className="on-sea font-display text-3xl font-black">{t("f.title")}</h1>
+          <p className="on-sea-sub text-sm">{items ? `${items.length} ${t("f.count")}` : t("common.loading")}</p>
         </div>
         {!!items?.length && (
           <>
@@ -271,8 +273,4 @@ export default function FlashcardsPage() {
       )}
     </div>
   );
-}
-
-function confirmDelete(hanzi: string) {
-  return window.confirm(`Xóa thẻ ${hanzi} khỏi Flashcard?`);
 }

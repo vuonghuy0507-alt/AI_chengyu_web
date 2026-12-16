@@ -52,7 +52,8 @@ function localFill(i: Idiom, all: Idiom[], aiBlanks?: number[], aiDistractors?: 
     idiomId: String(i.id),
     hanzi: i.hanzi,
     pinyin: i.pinyin,
-    meaning_vn: i.meaning_vn || i.meaning_cn || "",
+    meaning_vn: i.meaning_vn || "",
+    meaning_cn: i.meaning_cn || "",
     blanks,
     options: shuffle([...answers, ...distract]),
   };
@@ -60,13 +61,15 @@ function localFill(i: Idiom, all: Idiom[], aiBlanks?: number[], aiDistractors?: 
 
 function localDrag(i: Idiom): DragQ {
   const ex = examplesOf(i)[0];
-  if (ex) return { id: `drag-${i.id}`, idiomId: String(i.id), hanzi: i.hanzi, sentence: ex.zh.replace(i.hanzi, BLANK), vi: ex.vi };
+  const m = { meaning_vn: i.meaning_vn || "", meaning_cn: i.meaning_cn || "" };
+  if (ex) return { id: `drag-${i.id}`, idiomId: String(i.id), hanzi: i.hanzi, sentence: ex.zh.replace(i.hanzi, BLANK), vi: ex.vi, ...m };
   return {
     id: `drag-${i.id}`,
     idiomId: String(i.id),
     hanzi: i.hanzi,
     sentence: `${BLANK}：${i.meaning_cn || i.meaning_vn || ""}`,
     vi: i.meaning_vn || "",
+    ...m,
   };
 }
 
@@ -83,7 +86,8 @@ function localTf(i: Idiom, all: Idiom[], k: number): TfQ {
       hanzi: i.hanzi,
       sentence: ex.zh.replace(o.hanzi, i.hanzi),
       correct: false,
-      explanation: `SAI. Ngữ cảnh câu này cần thành ngữ mang nghĩa “${o.meaning_vn || o.meaning_cn}” (${o.hanzi}), còn ${i.hanzi} nghĩa là “${i.meaning_vn || i.meaning_cn}”.`,
+      explanation_vi: o.meaning_vn && i.meaning_vn ? `Câu này cần thành ngữ mang nghĩa “${o.meaning_vn}” (đáp án phù hợp: “${o.hanzi}”), còn “${i.hanzi}” nghĩa là “${i.meaning_vn}”.` : "",
+      explanation_zh: o.meaning_cn && i.meaning_cn ? `此句语境应为“${o.meaning_cn}”，宜用“${o.hanzi}”；而“${i.hanzi}”的意思是“${i.meaning_cn}”。` : "",
     };
   }
   const ex = mine[0];
@@ -93,7 +97,8 @@ function localTf(i: Idiom, all: Idiom[], k: number): TfQ {
     hanzi: i.hanzi,
     sentence: ex ? ex.zh : `${i.hanzi}`,
     correct: true,
-    explanation: `ĐÚNG. ${i.hanzi} nghĩa là “${i.meaning_vn || i.meaning_cn}”, phù hợp với ngữ cảnh câu. ${ex?.vi ? `Dịch: ${ex.vi}` : ""}`,
+    explanation_vi: i.meaning_vn ? `“${i.hanzi}” nghĩa là “${i.meaning_vn}”, phù hợp với ngữ cảnh câu.${ex?.vi ? ` Dịch câu: ${ex.vi}` : ""}` : "",
+    explanation_zh: i.meaning_cn ? `“${i.hanzi}”意为“${i.meaning_cn}”，与句子语境相符。` : "",
   };
 }
 
@@ -101,7 +106,7 @@ function localTf(i: Idiom, all: Idiom[], k: number): TfQ {
 interface AiOut {
   fill?: { hanzi: string; blanks: number[]; distractors: string[] }[];
   drag?: { hanzi: string; sentence: string; vi: string }[];
-  tf?: { hanzi: string; sentence: string; correct: boolean; explanation: string }[];
+  tf?: { hanzi: string; sentence: string; correct: boolean; explanation_vi?: string; explanation_zh?: string }[];
   desc?: { hanzi: string; description_zh: string; description_vi: string }[];
 }
 
@@ -121,7 +126,8 @@ function makeDesc(i: Idiom, ai?: { description_zh?: string; description_vi?: str
     hanzi: i.hanzi,
     accepted: [...new Set([i.hanzi, trad])],
     pinyin: i.pinyin,
-    meaning_vn: i.meaning_vn || i.meaning_cn || "",
+    meaning_vn: i.meaning_vn || "",
+    meaning_cn: i.meaning_cn || "",
     example: ex?.zh || "",
     example_vi: ex?.vi || "",
     desc_zh: zhAi || mask(i.meaning_cn || "", i.hanzi),
@@ -154,11 +160,11 @@ ${list}
 Soạn bộ bài tập, MỖI thành ngữ đúng 1 câu cho MỖI dạng (4 dạng) (giữ nguyên chữ Hán của thành ngữ trong trường "hanzi"):
 1) "fill" — Điền chữ Hán khuyết: "blanks" là vị trí (bắt đầu từ 0) của 1–2 chữ cần che (ưu tiên chữ quan trọng, dễ nhầm); "distractors" là 5 chữ Hán đơn gây nhiễu hợp lý (đồng âm/gần nghĩa/gần hình), KHÔNG trùng đáp án.
 2) "drag" — Kéo thả: một câu tiếng Trung ngữ cảnh rõ ràng, trong đó vị trí thành ngữ được thay bằng "${BLANK}"; "vi" là bản dịch tiếng Việt của câu hoàn chỉnh. Ngữ cảnh các câu phải đủ khác nhau để chỉ có 1 thành ngữ phù hợp.
-3) "tf" — Đúng/Sai: một câu tiếng Trung CÓ CHỨA nguyên văn thành ngữ. Khoảng một nửa số câu dùng ĐÚNG ngữ cảnh (correct=true), nửa còn lại dùng SAI (sai nghĩa, sai sắc thái khen/chê, hoặc nhầm nghĩa đen) (correct=false). "explanation" giải thích ngắn bằng tiếng Việt vì sao đúng/sai, kèm dịch câu.
+3) "tf" — Đúng/Sai: một câu tiếng Trung CÓ CHỨA nguyên văn thành ngữ. Khoảng một nửa số câu dùng ĐÚNG ngữ cảnh (correct=true), nửa còn lại dùng SAI (sai nghĩa, sai sắc thái khen/chê, hoặc nhầm nghĩa đen) (correct=false). "explanation_vi" giải thích ngắn CHỈ bằng tiếng Việt vì sao đúng/sai (chữ Hán trích dẫn đặt trong ngoặc kép), kèm dịch câu; "explanation_zh" là lời giải thích tương đương CHỈ bằng tiếng Trung giản thể (không kèm tiếng Việt).
 4) "desc" — Miêu tả để đoán thành ngữ: "description_zh" là 1 câu tiếng Trung ngắn gọn miêu tả ý nghĩa/tình huống/trạng thái mà thành ngữ diễn tả (KHÔNG được chứa thành ngữ hay để lộ quá 1 chữ của nó), ví dụ với 半信半疑: "听了对方的话，有些相信，又有些怀疑。"; "description_vi" là bản dịch tiếng Việt của câu miêu tả đó.
 
 Chỉ trả về JSON:
-{"fill":[{"hanzi":"","blanks":[0],"distractors":[""]}],"drag":[{"hanzi":"","sentence":"","vi":""}],"tf":[{"hanzi":"","sentence":"","correct":true,"explanation":""}],"desc":[{"hanzi":"","description_zh":"","description_vi":""}]}`,
+{"fill":[{"hanzi":"","blanks":[0],"distractors":[""]}],"drag":[{"hanzi":"","sentence":"","vi":""}],"tf":[{"hanzi":"","sentence":"","correct":true,"explanation_vi":"","explanation_zh":""}],"desc":[{"hanzi":"","description_zh":"","description_vi":""}]}`,
       });
     } catch (e) {
       console.error("Gemini bài tập lỗi, dùng bộ sinh dự phòng:", e);
@@ -185,7 +191,7 @@ Chỉ trả về JSON:
 
     const d = aiDrag.find((x) => x?.hanzi === i.hanzi);
     if (d && typeof d.sentence === "string" && d.sentence.includes(BLANK) && !d.sentence.includes(i.hanzi)) {
-      drag.push({ id: `drag-${i.id}`, idiomId: String(i.id), hanzi: i.hanzi, sentence: d.sentence, vi: d.vi || "" });
+      drag.push({ id: `drag-${i.id}`, idiomId: String(i.id), hanzi: i.hanzi, sentence: d.sentence, vi: d.vi || "", meaning_vn: i.meaning_vn || "", meaning_cn: i.meaning_cn || "" });
       usedAi++;
     } else {
       drag.push(localDrag(i));
@@ -194,7 +200,16 @@ Chỉ trả về JSON:
 
     const t = aiTf.find((x) => x?.hanzi === i.hanzi);
     if (t && typeof t.sentence === "string" && t.sentence.includes(i.hanzi) && typeof t.correct === "boolean") {
-      tf.push({ id: `tf-${i.id}`, idiomId: String(i.id), hanzi: i.hanzi, sentence: t.sentence, correct: t.correct, explanation: t.explanation || "" });
+      const loc = localTf(i, idioms, k);
+      tf.push({
+        id: `tf-${i.id}`,
+        idiomId: String(i.id),
+        hanzi: i.hanzi,
+        sentence: t.sentence,
+        correct: t.correct,
+        explanation_vi: t.explanation_vi || (loc.correct === t.correct ? loc.explanation_vi : ""),
+        explanation_zh: t.explanation_zh || (loc.correct === t.correct ? loc.explanation_zh : ""),
+      });
       usedAi++;
     } else {
       tf.push(localTf(i, idioms, k));

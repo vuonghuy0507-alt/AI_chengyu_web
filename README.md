@@ -5,13 +5,13 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS v4 · Supabase (Auth + Postg
 ## Tính năng
 | # | Tính năng | Ở đâu |
 |---|---|---|
-| 1 | Câu cá thành ngữ mỗi ngày (1 lần/ngày/tài khoản, Gemini viết câu chúc) | `/` – `components/DailyCatch.tsx`, `api/daily` |
-| 2 | Tra cứu: gợi ý tức thì, pinyin không dấu, ✨ AI đoán từ, micro, viết tay (Gemini nhận dạng) | `/dictionary` – `components/dict/SearchBox.tsx` |
-| 2b | Trang chi tiết 3 cột: menu neo, thẻ nội dung, phân tích chữ (Hanzi Writer, âm Hán Việt, thứ tự nét, luyện viết). AI tự bổ sung khi thiếu dữ liệu | `components/dict/IdiomDetail.tsx`, `CharPanel.tsx` |
+| 1 | Trang chủ: biển động theo giờ → thả câu → cá cắn câu → thẻ cá → sóng lớn → khu học (tìm kiếm, thành ngữ hôm nay, thẻ ngẫu nhiên). Chuỗi ngày ra khơi (streak) | `/` – `app/page.tsx`, `components/ocean/*`, `api/daily`, `api/random`, `api/streak` |
+| 2 | Tra cứu: gợi ý tức thì từ DB, pinyin có/không dấu (`pinyin_key`), gõ sai 1–2 chữ vẫn ra, AI chỉ chạy khi bấm Tìm mà không có kết quả; thành ngữ mới được AI xác minh rồi thêm vào kho | `/dictionary` – `components/dict/SearchBox.tsx` |
+| 2b | Trang chi tiết 3 cột: menu neo, thẻ nội dung, phân tích chữ (Hanzi Writer, âm Hán Việt, thứ tự nét, luyện viết). AI chỉ điền cột đang trống (không ghi đè) và lưu vào kho (`api/enrich`, cần `SUPABASE_SERVICE_ROLE_KEY`) | `components/dict/IdiomDetail.tsx`, `CharPanel.tsx` |
 | 3 | Chatbot AI 24/7 nổi ở mọi trang (stream, biết thành ngữ đang xem) | `components/ChatWidget.tsx`, `api/chat` |
-| 4 | Tạo bài tập 3 dạng (điền chữ, kéo thả, đúng/sai) từ Flashcard hoặc tự chọn. Gemini soạn, có bộ sinh dự phòng khi AI lỗi | `/exercises`, `api/exercises` |
+| 4 | Tạo bài tập 4 dạng (điền chữ, kéo thả, đúng/sai, miêu tả), giải thích theo ngôn ngữ giao diện từ Flashcard hoặc tự chọn. Gemini soạn, có bộ sinh dự phòng khi AI lỗi | `/exercises`, `api/exercises` |
 | 5 | Flashcard lật, cá nhân hóa 2 mặt, trình chiếu, copy/tải | `/flashcards` |
-| – | Bắt buộc đăng nhập, đổi ngôn ngữ VI/中, màn hình chờ “成”风破浪，“语”你前行 | `proxy.ts`, `lib/i18n.tsx`, `components/OceanLoader.tsx` |
+| – | Đăng nhập email + quên mật khẩu, điều khoản/chính sách (`/terms`, `/privacy`, hộp đồng ý), menu người dùng (đổi tên, ảnh đại diện, cài đặt, góp ý), giao diện đơn ngữ VI/中, màn hình chờ thuyền 3 người, âm thanh biển | `proxy.ts`, `lib/i18n.tsx`, `components/GlobalLoading.tsx`, `UserMenu.tsx`, `lib/sound.ts` |
 
 ## Chạy trên máy
 ```bash
@@ -22,13 +22,15 @@ npm run dev                  # http://localhost:3000
 Nếu **không** có biến Supabase, web chạy ở *chế độ demo* với 50 thành ngữ trong `data/idioms.csv` (không cần đăng nhập) để xem giao diện.
 
 ## Deploy lên Vercel
-1. **Supabase → SQL Editor**: chạy file `supabase/migrations/002_web_features.sql` (tạo bảng `feedback`, chính sách đọc `idioms`, chỉ mục tìm kiếm; an toàn khi chạy lại).
+1. **Supabase → SQL Editor**: chạy lần lượt `supabase/migrations/002_web_features.sql` và `003_search_streak_avatar.sql` (cột `pinyin_key`, bảng `user_streaks`, bucket ảnh đại diện `avatars`). Cả hai an toàn khi chạy lại.
 2. Đẩy code lên GitHub → Vercel → *Add New Project* → chọn repo (Framework: Next.js, giữ mặc định).
 3. **Environment Variables** trên Vercel:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `GEMINI_API_KEY` (có thể thêm `GEMINI_API_KEY_1..10` để xoay vòng)
    - `GEMINI_MODEL` = `gemini-3.5-flash-lite` (tùy chọn)
+   - `SUPABASE_SERVICE_ROLE_KEY` (để AI lưu dữ liệu bổ sung vào kho; chỉ dùng phía server)
+   - `NEXT_PUBLIC_AUTH_GOOGLE=1` (tùy chọn: chỉ bật khi đã tạo OAuth client Google và bật provider Google trong Supabase)
 4. Deploy. Sau khi có tên miền (vd `https://chengyu.vercel.app`):
    **Supabase → Authentication → URL Configuration**: đặt *Site URL* = tên miền đó và thêm `https://<tên-miền>/auth/callback` vào *Redirect URLs* để link xác nhận email hoạt động.
    (Muốn đăng ký không cần xác nhận email: Authentication → Providers → Email → tắt *Confirm email*.)
@@ -37,7 +39,7 @@ Nếu **không** có biến Supabase, web chạy ở *chế độ demo* với 50
 ## Cấu trúc
 ```
 app/            trang + API (api/chat, daily, enrich, exercises, handwriting, idiom/[id], save, saved, search, strokes/[char], suggest, feedback, me)
-components/     giao diện (Navbar, ChatWidget, DailyCatch, FishingScene, Decor SVG, dict/*)
+components/     giao diện (Navbar, UserMenu, ChatWidget, GlobalLoading, ConsentGate, ocean/* nền biển + ngư dân, dict/*)
 lib/            data.ts (truy vấn Supabase), gemini.ts, hanviet.ts, i18n.tsx, types.ts
 supabase/       file SQL
 scripts/        seed / dịch dữ liệu (cột meaning_vi, story_vi). Web tự nhận cả tên meaning_vn / story_vn.
@@ -47,3 +49,8 @@ scripts/        seed / dịch dữ liệu (cột meaning_vi, story_vi). Web tự
 - Âm Hán Việt: `hanviet-pinyin-words` (MIT) + `opencc-js` đổi giản → phồn.
 - Nét chữ: `hanzi-writer` + `hanzi-writer-data` (phục vụ qua `/api/strokes`, không phụ thuộc CDN).
 - Pinyin câu ví dụ: `pinyin-pro`.
+
+## Tài nguyên nhóm có thể thay sau
+- Logo: thay `public/logo.png` và favicon `app/icon.png` (PNG nền trong suốt, khuyến nghị 512×512).
+- Âm thanh: đặt file vào `public/sounds/` (`waves.mp3`, `swim.mp3`, `cast.mp3`, `bite.mp3`, `reel.mp3`, `reveal.mp3`). Thiếu file nào thì web tự tạo âm bằng Web Audio.
+- Chưa làm: đăng nhập Facebook, số điện thoại (OTP).

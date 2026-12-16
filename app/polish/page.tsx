@@ -7,7 +7,8 @@ import { api, copyText, speak } from "@/lib/client";
 import { hskLabel } from "@/lib/types";
 import { countHan, ESSAY_LIMIT, type EssaySpan, type ExprItem } from "@/lib/polish";
 import { useApp } from "@/components/AppProvider";
-import { Bubbles, Dolphin, Fish, Shell, Starfish, WaveStrip } from "@/components/Decor";
+import { Bubbles, Shell } from "@/components/Decor";
+import { RealFish } from "@/components/ocean/SeaLife";
 import FisherLoading from "@/components/polish/FisherLoading";
 import CryingFisher from "@/components/polish/CryingFisher";
 
@@ -15,12 +16,12 @@ type Mode = "expr" | "essay";
 const minWait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------------------------- Thẻ san hô (trang chọn) ---------------------------- */
-function CoralCard({ title, sub, desc, onClick, tone }: { title: string; sub: string; desc: string; onClick: () => void; tone: "sea" | "coral" }) {
+function CoralCard({ title, desc, onClick, tone }: { title: string; desc: string; onClick: () => void; tone: "sea" | "coral" }) {
   return (
     <button
       onClick={onClick}
       className={`wave-hover group relative flex min-h-64 flex-col items-center justify-center overflow-hidden rounded-[3rem] p-8 text-center text-white shadow-2xl ring-4 ring-white/80 ${
-        tone === "sea" ? "bg-gradient-to-br from-sea-400 via-sea-600 to-sea-800" : "bg-gradient-to-br from-amber-300 via-coral to-pink-500"
+        tone === "sea" ? "bg-gradient-to-br from-sky-500 via-[#0369A1] to-[#0C4A6E]" : "bg-gradient-to-br from-amber-300 via-amber-500 to-orange-600"
       }`}
     >
       <Bubbles count={9} />
@@ -29,8 +30,7 @@ function CoralCard({ title, sub, desc, onClick, tone }: { title: string; sub: st
         <path d="M60 118 V70 M60 80 Q40 70 38 46 M60 76 Q80 66 82 40 M38 52 Q26 44 24 28 M82 48 Q96 40 98 22 M60 70 Q58 50 62 30" stroke="#fff" strokeWidth="9" fill="none" strokeLinecap="round" />
       </svg>
       <div className="relative">
-        <p className="font-han text-4xl font-black tracking-widest drop-shadow sm:text-5xl">{sub}</p>
-        <p className="mt-2 font-display text-2xl font-black sm:text-3xl">{title}</p>
+        <p className="font-display text-3xl font-black drop-shadow sm:text-4xl">{title}</p>
         <p className="mx-auto mt-3 max-w-xs text-sm font-medium text-white/90">{desc}</p>
         <span className="mt-5 inline-block rounded-full bg-white/25 px-5 py-2 text-sm font-bold ring-1 ring-white/50 transition group-hover:bg-white group-hover:text-sea-800">→</span>
       </div>
@@ -40,7 +40,7 @@ function CoralCard({ title, sub, desc, onClick, tone }: { title: string; sub: st
 
 /* ---------------------------- 1.1 Làm giàu diễn đạt ---------------------------- */
 function ExprCard({ it }: { it: ExprItem }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { toast } = useApp();
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -66,16 +66,16 @@ function ExprCard({ it }: { it: ExprItem }) {
           <h3 className="font-han text-5xl font-black tracking-[0.15em] text-coral">{it.hanzi}</h3>
           <p className="mt-1 text-lg font-semibold text-sea-700">{it.pinyin}</p>
           <div className="mt-1 flex flex-wrap gap-2 text-xs">
-            {it.hanviet && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold capitalize text-amber-800">Hán Việt: {it.hanviet}</span>}
+            {it.hanviet && lang !== "zh" && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold capitalize text-amber-800">{t("c.hanviet")}: {it.hanviet}</span>}
             {hsk && <span className="rounded-full bg-sea-100 px-2.5 py-0.5 font-bold text-sea-700">{hsk}</span>}
           </div>
         </div>
         <button onClick={() => speak(it.hanzi)} className="rounded-full bg-white p-2.5 text-lg shadow ring-1 ring-sea-200" aria-label="Nghe">🔊</button>
       </div>
-      <p className="relative mt-3 text-sea-900">🇻🇳 {it.meaning_vn || "—"}</p>
+      {lang !== "zh" && <p className="relative mt-3 text-sea-900">{it.meaning_vn || "—"}</p>}
       {it.cn_explain && (
         <p className="relative mt-2 rounded-2xl bg-white/80 p-3 text-sm text-sea-900">
-          <span className="mb-0.5 block text-[11px] font-bold uppercase tracking-wider text-sea-600">🇨🇳 {t("p.cnExplain")}</span>
+          <span className="mb-0.5 block text-[11px] font-bold uppercase tracking-wider text-sea-600">{t("p.cnExplain")}</span>
           <span className="font-han">{it.cn_explain}</span>
         </p>
       )}
@@ -101,7 +101,7 @@ function ExprCard({ it }: { it: ExprItem }) {
 }
 
 function ExprView() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { toast } = useApp();
   const [q, setQ] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "done">("idle");
@@ -112,7 +112,7 @@ function ExprView() {
     if (!query || state === "loading") return;
     setState("loading");
     try {
-      const [r] = await Promise.all([api<{ items: ExprItem[] }>("/api/polish/expression", { json: { q: query } }), minWait(1800)]);
+      const [r] = await Promise.all([api<{ items: ExprItem[] }>("/api/polish/expression", { json: { q: query, lang } }), minWait(1200)]);
       setItems(r.items || []);
       setState("done");
     } catch (e) {
@@ -146,8 +146,7 @@ function ExprView() {
       {state === "done" && items.length === 0 && (
         <div className="glass animate-pop flex flex-col items-center rounded-[2rem] p-8 text-center">
           <CryingFisher className="h-56 w-56" />
-          <p className="mt-2 text-lg font-black text-sea-800">Oops, đại dương to quá tôi chưa tìm được con cá đó</p>
-          <p className="font-han text-lg font-bold text-sea-600">哎哟，大洋浩瀚无垠，暂时钓不到那条鱼</p>
+          <p className="mt-2 text-lg font-black text-sea-800">{t("p.empty")}</p>
           <p className="mt-2 text-sm text-sea-700">{t("p.emptyTry")}</p>
         </div>
       )}
@@ -165,7 +164,7 @@ function ExprView() {
 
 /* ---------------------------- 1.2 Thổi hồn văn chương ---------------------------- */
 function SpanMark({ span, choice, onChoose }: { span: EssaySpan; choice: number; onChoose: (k: number) => void }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [open, setOpen] = useState(false);
   return (
     <span
@@ -194,7 +193,7 @@ function SpanMark({ span, choice, onChoose }: { span: EssaySpan; choice: number;
                 <span className="text-xs font-semibold text-sea-600">{s.pinyin}</span>
                 {choice === k && <span className="ml-auto text-emerald-600">✓</span>}
               </span>
-              <span className="block text-xs text-sea-800">{s.meaning_vn}</span>
+              {lang !== "zh" && <span className="block text-xs text-sea-800">{s.meaning_vn}</span>}
               {s.replacement !== s.hanzi && <span className="font-han mt-0.5 block text-xs text-sea-600">→ {s.replacement}</span>}
             </button>
           ))}
@@ -208,7 +207,7 @@ function SpanMark({ span, choice, onChoose }: { span: EssaySpan; choice: number;
 }
 
 function EssayView() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { toast } = useApp();
   const [text, setText] = useState("");
   const [state, setState] = useState<"input" | "loading" | "done">("input");
@@ -221,7 +220,7 @@ function EssayView() {
     if (!text.trim() || tooLong || state === "loading") return;
     setState("loading");
     try {
-      const [r] = await Promise.all([api<{ text: string; spans: EssaySpan[] }>("/api/polish/essay", { json: { text } }), minWait(1500)]);
+      const [r] = await Promise.all([api<{ text: string; spans: EssaySpan[] }>("/api/polish/essay", { json: { text, lang } }), minWait(1000)]);
       setResult(r);
       setChoices(r.spans.map(() => 0)); // mặc định: bản tối ưu sẵn = gợi ý đầu tiên
       setState("done");
@@ -337,7 +336,7 @@ function EssayView() {
 
 /* ---------------------------- Trang ---------------------------- */
 function PolishInner() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const params = useSearchParams();
   const router = useRouter();
   const raw = params.get("mode");
@@ -350,23 +349,18 @@ function PolishInner() {
 
   return (
     <div>
-      <section className="relative overflow-hidden bg-gradient-to-b from-sea-500 via-sea-400 to-sea-100 pb-16 pt-10 text-center text-white">
-        <Bubbles count={12} />
-        <Fish className="animate-float absolute left-[7%] top-[55%] hidden h-10 w-16 sm:block" />
-        <Starfish className="absolute right-[8%] top-[20%] hidden h-12 w-12 animate-spin-slow sm:block" />
+      <section className="relative pb-6 pt-10 text-center text-white">
         <div className="relative mx-auto max-w-3xl px-4">
-          <p className="font-han text-5xl font-black tracking-[0.2em] drop-shadow-lg sm:text-6xl">笔尖生辉</p>
-          <h1 className="mt-2 font-display text-3xl font-black sm:text-4xl">{t("p.title")}</h1>
-          <p className="mx-auto mt-2 max-w-xl text-white/90">{t("p.sub")}</p>
+          <h1 className={`font-black drop-shadow-[0_4px_14px_rgba(12,74,110,.6)] ${lang === "zh" ? "font-han text-5xl tracking-[0.2em] sm:text-6xl" : "font-display text-4xl sm:text-5xl"}`}>{t("p.title")}</h1>
+          <p className="mx-auto mt-2 max-w-xl font-medium text-[#F8FAFC]/90 drop-shadow">{t("p.sub")}</p>
         </div>
-        <WaveStrip className="bottom-0" fill="#e0f7fa" height={40} duration={16} />
       </section>
 
       <div className="mx-auto max-w-5xl px-4 pb-28 pt-6">
         {mode === null ? (
           <div className="grid gap-6 md:grid-cols-2">
-            <CoralCard tone="sea" sub="升华表达" title={t("p.expr")} desc={t("p.exprDesc")} onClick={() => go("expr")} />
-            <CoralCard tone="coral" sub="润色文字" title={t("p.essay")} desc={t("p.essayDesc")} onClick={() => go("essay")} />
+            <CoralCard tone="sea" title={t("p.expr")} desc={t("p.exprDesc")} onClick={() => go("expr")} />
+            <CoralCard tone="coral" title={t("p.essay")} desc={t("p.essayDesc")} onClick={() => go("essay")} />
           </div>
         ) : (
           <>
@@ -374,9 +368,9 @@ function PolishInner() {
               <button onClick={() => go(null)} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-sea-700 shadow ring-1 ring-sea-200">
                 {t("p.back")}
               </button>
-              <h2 className="flex items-center gap-2 text-2xl font-black text-sea-800">
-                <Dolphin className="h-9 w-12" />
-                <span className="font-han">{mode === "expr" ? "升华表达" : "润色文字"}</span> · {mode === "expr" ? t("p.expr") : t("p.essay")}
+              <h2 className="on-sea flex items-center gap-2 text-2xl font-black">
+                <RealFish className="h-8 w-16" />
+                {mode === "expr" ? t("p.expr") : t("p.essay")}
               </h2>
             </div>
             {mode === "expr" ? <ExprView /> : <EssayView />}
