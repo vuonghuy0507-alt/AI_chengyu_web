@@ -10,6 +10,8 @@ import CharPanel from "./CharPanel";
 import { pinyin } from "pinyin-pro";
 
 import { Icon, type IconName } from "@/components/pixel/Pixel";
+import { downloadCardPng } from "@/lib/cardImage";
+import SaveToDeck from "@/components/SaveToDeck";
 interface Example {
   zh: string;
   py: string;
@@ -76,54 +78,6 @@ function Card({ id, title, icon, children, tone = "default", ai = false }: { id?
   );
 }
 
-function downloadCardPng(i: Idiom, hanviet: string, meaning: string) {
-  const c = document.createElement("canvas");
-  c.width = 900;
-  c.height = 560;
-  const g = c.getContext("2d")!;
-  const grd = g.createLinearGradient(0, 0, 900, 560);
-  grd.addColorStop(0, "#e0f7fa");
-  grd.addColorStop(1, "#b2ebf2");
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 900, 560);
-  g.fillStyle = "rgba(255,255,255,.75)";
-  g.beginPath();
-  g.roundRect(40, 40, 820, 480, 36);
-  g.fill();
-  g.textAlign = "center";
-  g.fillStyle = "#ff7043";
-  g.font = "900 110px 'Noto Serif SC', serif";
-  g.fillText(i.hanzi, 450, 200);
-  g.fillStyle = "#0277bd";
-  g.font = "600 34px 'Be Vietnam Pro', sans-serif";
-  g.fillText(i.pinyin, 450, 260);
-  g.fillStyle = "#8d6e63";
-  g.font = "600 24px 'Be Vietnam Pro', sans-serif";
-  if (hanviet) g.fillText(`Hán Việt: ${hanviet}`, 450, 300);
-  g.fillStyle = "#0b3d66";
-  g.font = "400 24px 'Be Vietnam Pro', sans-serif";
-  const words = meaning.split(" ");
-  let line = "";
-  let y = 360;
-  for (const w of words) {
-    if (g.measureText(line + w).width > 720) {
-      g.fillText(line, 450, y);
-      line = "";
-      y += 34;
-      if (y > 470) break;
-    }
-    line += w + " ";
-  }
-  if (y <= 470) g.fillText(line, 450, y);
-  g.fillStyle = "#0288d1";
-  g.font = "700 20px 'Noto Serif SC', serif";
-  g.fillText("成语之洋 · “成”风破浪，“语”你前行", 450, 505);
-  const a = document.createElement("a");
-  a.href = c.toDataURL("image/png");
-  a.download = `${i.hanzi}.png`;
-  a.click();
-}
-
 export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate: (hanzi: string, id?: string) => void }) {
   const { t, lang } = useLang();
   const zh = lang === "zh";
@@ -131,6 +85,7 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
   const [d, setD] = useState<Detail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [picker, setPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [extra, setExtra] = useState<Enriched>({});
   const [enriching, setEnriching] = useState(false);
@@ -217,20 +172,8 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
   const confuse = i.confusables || extra.confusables || "";
   const hsk = hskLabel(i.hsk_level);
 
-  const toggleSave = async () => {
-    const next = !saved;
-    setSaved(next);
-    setSaving(true);
-    try {
-      await api("/api/save", { json: { idiomId: i.id, save: next } });
-      toast(next ? t("toast.saved") : t("toast.unsaved"), next ? "success" : "info");
-    } catch {
-      setSaved(!next);
-      toast(t("toast.error"), "error");
-    } finally {
-      setSaving(false);
-    }
-  };
+  // Bấm lưu -> mở hộp chọn bộ thẻ (lưu vào bộ nào / tạo bộ mới)
+  const toggleSave = () => setPicker(true);
 
   const sendFeedback = async () => {
     if (!fb.trim()) return;
@@ -276,7 +219,7 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
         <section id="overview" className="glass relative scroll-mt-28 overflow-hidden rounded-sm p-6 sm:p-8">
           <div className="relative flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="font-han text-5xl font-black tracking-[0.15em] text-sea-900 drop-shadow-sm sm:text-6xl">{i.hanzi}</h1>
+              <h1 className="font-han text-5xl font-bold tracking-[0.06em] text-sea-900 sm:text-6xl">{i.hanzi}</h1>
               <p className="mt-2 text-xl font-semibold text-sea-700">[{i.pinyin}]</p>
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 {hsk ? <span className="rounded-sm bg-sea-700 px-3 py-1 font-bold text-white border-2 border-black">{hsk}</span> : <span className="rounded-sm bg-sea-100 px-3 py-1 font-semibold text-sea-700 border-2 border-black">HSK —</span>}
@@ -284,14 +227,14 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <button onClick={() => speak(i.hanzi)} title={t("d.listen")} className="nb-press grid h-11 w-11 place-items-center rounded-sm bg-white text-xl shadow"><Icon n="volume" /></button>
+              <button onClick={() => speak(i.hanzi)} title={t("d.listen")} className="nb-press grid h-11 w-11 place-items-center rounded-sm border-3 border-black bg-coral text-xl text-ink shadow-[3px_3px_0_#000]"><Icon n="volume" /></button>
             </div>
           </div>
           <p className={`relative mt-4 text-lg text-sea-900 ${zh ? "font-han" : ""}`}>{mainMeaning || <span className="skeleton inline-block h-5 w-64 rounded" />}</p>
 
           {/* CHIẾT TỰ — ô chính đầu tiên, ngay dưới nghĩa và trên thanh công cụ */}
           <div className="relative mt-5 rounded-sm bg-amber-50 p-4 border-3 border-black">
-            <p className="mb-2 flex items-center gap-2 text-sm font-black text-amber-800">
+            <p className="mb-2 flex items-center gap-2 text-sm font-bold text-amber-800">
               <Icon n="blocks" /> {t("d.breakdown")}
               {!i.char_breakdown && extra.char_breakdown && <span className="ai-badge rounded-sm px-2 py-0.5 text-[10px] font-bold"><Icon n="sparkles" /> {t("d.aiTag")}</span>}
             </p>
@@ -299,7 +242,7 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
               <div className="grid gap-2 sm:grid-cols-2">
                 {breakdown.map((b, k) => (
                   <div key={k} className="flex items-center gap-3 rounded-sm bg-white px-3 py-2 border-3 border-black">
-                    <span className="font-han grid h-11 min-w-11 place-items-center rounded-sm bg-sea-700 px-2 text-xl font-black text-white border-2 border-black">{b.part}</span>
+                    <span className="font-han grid h-11 min-w-11 place-items-center rounded-sm bg-sea-700 px-2 text-xl font-bold text-white border-2 border-black">{b.part}</span>
                     {/* char_breakdown chỉ có nghĩa tiếng Việt -> giao diện 中文 hiện pinyin từng chữ để không trộn ngôn ngữ */}
                     <span className="text-sea-900">{lang === "zh" ? pinyin(b.part) : b.meaning || "—"}</span>
                   </div>
@@ -321,14 +264,15 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
             >
               {saved ? <><Icon n="check" /> {t("d.saved")}</> : <><Icon n="shell" /> {t("d.save")}</>}
             </button>
+            {picker && <SaveToDeck idiomId={String(i.id)} hanzi={i.hanzi} onClose={() => setPicker(false)} onSavedChange={setSaved} />}
             <button onClick={async () => { if (await copyText(i.hanzi)) toast(t("toast.copied")); }} className="nb-press rounded-sm bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow border-2 border-black">
               <Icon n="copy" /> {t("d.copy")}
             </button>
-            <button onClick={() => downloadCardPng(i, zh ? "" : d.hanviet, mainMeaning)} className="nb-press rounded-sm bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow border-2 border-black">
+            <button onClick={() => downloadCardPng({ hanzi: i.hanzi, pinyin: i.pinyin, hanviet: zh ? "" : d.hanviet, meaning: mainMeaning, example: splitPipe(i.example_hanzi)[0], hsk: hskLabel(i.hsk_level) }, `${i.hanzi}.png`)} className="nb-press rounded-sm bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow border-2 border-black">
               <Icon n="download" /> {t("d.download")}
             </button>
             <button onClick={() => openChat(`${t("d.askPrefill")} ${i.hanzi}`)} className="nb-press rounded-sm bg-white px-4 py-2.5 text-sm font-semibold text-sea-700 shadow border-2 border-black">
-              <img src="/chatbot-avatar.jpg" alt="" className="inline-block h-[1.3em] w-[1.3em] border-2 border-black align-[-0.3em]" /> {t("d.askAi")}
+              <img src="/chatbot-avatar.png" alt="" className="inline-block h-[1.4em] w-[1.4em] rounded-full border-2 border-black bg-sky-300 align-[-0.35em]" /> {t("d.askAi")}
             </button>
           </div>
           {enriching && (
@@ -380,7 +324,7 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
                         {/* UI tiếng Trung: không lặp bản dịch tiếng Việt */}
                         {e.vi && !zh && <p className="mt-1 text-sm italic text-ink/80">→ {e.vi}</p>}
                       </div>
-                      <button onClick={() => speak(e.zh.split(" — ")[0])} className="shrink-0 rounded-sm p-1.5 hover:bg-sea-100" aria-label={t("d.listen")}><Icon n="volume" /></button>
+                      <button onClick={() => speak(e.zh.split(" — ")[0])} className="nb-press grid h-9 w-9 shrink-0 place-items-center rounded-sm border-2 border-black bg-buoy text-ink shadow-[2px_2px_0_#000]" aria-label={t("d.listen")}><Icon n="volume" /></button>
                     </div>
                   </li>
                 ))}
