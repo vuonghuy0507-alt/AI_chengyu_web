@@ -55,32 +55,24 @@ async function callGemini(prompt: string): Promise<string> {
 }
 
 async function main() {
-  console.log('🚀 Bắt đầu sửa example_vi bị lẫn chữ Hán (gộp 10 câu/lần)...');
+  console.log('🚀 Bắt đầu sửa example_vi bị lẫn chữ Hán (lọc thẳng câu lỗi, 10 câu/lần)...');
 
   let totalFixed = 0;
-  let totalScanned = 0;
   let offset = 0;
 
   while (true) {
+    // Lọc thẳng những câu có chữ Hán trong example_vi
     const { data, error } = await supabase
       .from('idioms')
       .select('id, hanzi, example_hanzi, example_vi')
       .not('example_vi', 'is', null)
+      .filter('example_vi', 'match', '.*[\\u4e00-\\u9fff].*')
       .range(offset, offset + BATCH_SIZE - 1);
 
     if (error) throw new Error(error.message);
     if (!data || data.length === 0) break;
 
-    totalScanned += data.length;
-
-    const badRows = data.filter((row) => /[\u4e00-\u9fff]/.test(row.example_vi));
-
-    if (badRows.length === 0) {
-      offset += BATCH_SIZE;
-      continue;
-    }
-
-    console.log(`📦 Batch ${Math.floor(offset / BATCH_SIZE) + 1}: ${badRows.length}/${data.length} câu cần sửa...`);
+    console.log(`📦 Batch ${Math.floor(offset / BATCH_SIZE) + 1}: ${data.length} câu lỗi...`);
 
     const prompt = `Bạn là chuyên gia từ điển tiếng Trung. Dưới đây là danh sách các thành ngữ có câu dịch tiếng Việt bị lỗi (lẫn chữ Hán).
 Với mỗi thành ngữ, hãy dịch lại 3 câu ví dụ tiếng Trung sang tiếng Việt tự nhiên, chính xác.
@@ -90,7 +82,7 @@ Yêu cầu:
 - Trả về JSON mảng các object gồm: id, example_vi. Không giải thích, không bọc markdown.
 
 Dữ liệu đầu vào:
-${JSON.stringify(badRows.map((r) => ({ id: r.id, hanzi: r.hanzi, example_hanzi: r.example_hanzi, example_vi: r.example_vi })))}`;
+${JSON.stringify(data.map((r) => ({ id: r.id, hanzi: r.hanzi, example_hanzi: r.example_hanzi, example_vi: r.example_vi })))}`;
 
     try {
       const raw = await callGemini(prompt);
@@ -110,7 +102,7 @@ ${JSON.stringify(badRows.map((r) => ({ id: r.id, hanzi: r.hanzi, example_hanzi: 
             if (!updateErr) {
               totalFixed++;
               batchFixed++;
-              const row = badRows.find((r) => r.id === item.id);
+              const row = data.find((r) => r.id === item.id);
               if (row) fixedHanziList.push(row.hanzi);
             } else {
               console.error(`❌ Lỗi update ${item.id}: ${updateErr.message}`);
@@ -118,19 +110,18 @@ ${JSON.stringify(badRows.map((r) => ({ id: r.id, hanzi: r.hanzi, example_hanzi: 
           }
         }
 
-        console.log(`   ✅ Batch đã sửa: ${batchFixed}/${badRows.length}`);
+        console.log(`   ✅ Batch đã sửa: ${batchFixed}/${data.length}`);
         console.log(`   📋 Các câu đã sửa: ${fixedHanziList.join(', ')}`);
-        console.log(`   📊 Tổng đã sửa: ${totalFixed} | Đã quét: ${totalScanned}`);
+        console.log(`   📊 Tổng đã sửa: ${totalFixed}`);
       }
     } catch (err) {
       console.error(`   ❌ Lỗi: ${err}`);
     }
 
-    offset += BATCH_SIZE;
     await new Promise((r) => setTimeout(r, 2000));
   }
 
-  console.log(`\n🎉 Hoàn tất! Đã quét ${totalScanned} câu, sửa thành công ${totalFixed} câu.`);
+  console.log(`\n🎉 Hoàn tất! Đã sửa ${totalFixed} câu.`);
 }
 
 main().catch(console.error);
