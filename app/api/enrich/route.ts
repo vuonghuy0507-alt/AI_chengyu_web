@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   let values: Partial<Record<ContentField, string>> = {};
   try {
     const raw = await generateFields(idiom, need);
-    values = toDbValues(raw, need, idiom.hanzi);
+    values = toDbValues(raw, need, idiom.hanzi, idiom);
   } catch (e) {
     console.error("[enrich] AI lỗi:", idiom.hanzi, e);
     return NextResponse.json({ data: {}, saved: false, error: "AI tạm thời bận" });

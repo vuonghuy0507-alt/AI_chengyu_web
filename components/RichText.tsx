@@ -26,13 +26,13 @@ export default function RichText({ text }: { text: string }) {
         if (li)
           return (
             <div key={i} className="flex gap-2" style={{ paddingLeft: Math.min(li[1].length, 6) * 6 }}>
-              <span className="text-sea-600">{/\d/.test(li[2]) ? li[2] : "•"}</span>
+              <span className="text-deep">{/\d/.test(li[2]) ? li[2] : "•"}</span>
               <span>{inline(li[3], `l${i}`)}</span>
             </div>
           );
         if (line.trim().startsWith("|"))
           return (
-            <div key={i} className="grid auto-cols-fr grid-flow-col gap-2 border-b border-sea-200/70 py-0.5 text-[13px]">
+            <div key={i} className="grid auto-cols-fr grid-flow-col gap-2 border-b border-black py-0.5 text-[13px]">
               {line.split("|").filter((c) => c.trim()).map((c, j) => (
                 <span key={j}>{inline(c.trim(), `t${i}-${j}`)}</span>
               ))}

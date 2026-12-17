@@ -54,3 +54,17 @@ scripts/        seed / dịch dữ liệu (cột meaning_vi, story_vi). Web tự
 - Logo: thay `public/logo.png` và favicon `app/icon.png` (PNG nền trong suốt, khuyến nghị 512×512).
 - Âm thanh: đặt file vào `public/sounds/` (`waves.mp3`, `swim.mp3`, `cast.mp3`, `bite.mp3`, `reel.mp3`, `reveal.mp3`). Thiếu file nào thì web tự tạo âm bằng Web Audio.
 - Chưa làm: đăng nhập Facebook, số điện thoại (OTP).
+
+## Phong cách giao diện: Neo-Brutalism + Pixel Art
+- **Token** ở `app/globals.css`: bảng màu (#1E90FF, #00D4FF, #0B3D91, #FF6B35, #FFD23F, #2ED573, #FF4D8D, nền kem #FFF8E7, chữ #0D1B2A), viền đen 2/3/4px, bo góc tối đa 4px, shadow cứng 4px/6px, không gradient/blur. Hoạt ảnh nhịp `steps()`, tôn trọng `prefers-reduced-motion`.
+- **Sprite pixel** (cá, cá heo, rùa, sứa, san hô, ngư dân + thuyền, cá chép ôm bảng gỗ…) sinh bằng `python3 scripts/pixel_art.py` → `components/pixel/sprites.ts`. Muốn sửa hình thì sửa script rồi chạy lại.
+- **Icon** ở `components/pixel/Pixel.tsx` (`<Icon n="search" />`): icon thao tác lấy từ pixelarticons (MIT), icon chủ đề biển là sprite màu.
+- **Ảnh nhóm cung cấp**: `public/logo.png` (logo + favicon `app/icon.png`), `public/loading-boat.png` (màn chờ), `public/chatbot-avatar.jpg` (avatar Bác ngư dân). Ảnh tham chiếu gốc nằm trong `design/reference/`.
+
+## Cập nhật 18/12/2026
+- **Gửi email ý kiến/báo lỗi** (Gmail): thêm biến môi trường trên Vercel `GMAIL_APP_PASSWORD` (App Password 16 ký tự của chengyuzhiyang@gmail.com). Tùy chọn: `GMAIL_USER` (mặc định chengyuzhiyang@gmail.com), `FEEDBACK_EMAIL_TO` (mặc định chengyuzhiyang@gmail.com). Chưa có biến này thì phản hồi vẫn được lưu, chỉ không gửi mail.
+- **Hai file Excel riêng**: `Y_kien_nguoi_dung.xlsx` (khảo sát + sao + góp ý, kèm trang tổng hợp) và `Bao_loi_thanh_ngu.xlsx` (báo lỗi + tên thành ngữ). Mỗi phản hồi mới -> dựng lại toàn bộ file -> gửi email + lưu bản mới nhất ở Supabase Storage `app-data/exports/`.
+- **Câu hỏi khảo sát**: sửa trong `lib/survey.ts` (cột Excel tự đổi theo).
+- **Dữ liệu phụ không cần SQL**: bộ thẻ, lịch sử tra cứu (tự xóa sau 7 ngày), ý kiến, báo lỗi, âm Hán Việt bổ sung được lưu dạng JSON trong Supabase Storage bucket riêng tư `app-data` (máy chủ tự tạo bằng `SUPABASE_SERVICE_ROLE_KEY`). Ảnh đại diện: bucket `avatars` cũng tự tạo.
+- **Thẻ ôn tập 3 phần**: theo bậc HSK, theo chủ đề (6 chủ đề mẫu + AI tự tạo theo chủ đề người dùng nhập, chỉ lấy thành ngữ có trong kho), bộ thẻ của bạn (bấm lưu thành ngữ -> chọn bộ / tạo bộ mới).
+- **Quy tắc AI tự điền** (`lib/enrich.ts`): chữ Hán ép giản thể; `story_cn` chỉ ghi khi có điển tích thật, không thì `''` (EMPTY, không NULL); `story_vn` dịch sát, tên riêng âm Hán Việt, không chứa Hán tự, rỗng khi `story_cn` rỗng; mục Lưu ý chỉ giữ thông tin có giá trị cho học sinh Việt Nam (lưu ngăn cách bằng `|`).

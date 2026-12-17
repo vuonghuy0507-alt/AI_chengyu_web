@@ -1,4 +1,5 @@
 import "server-only";
+import * as OpenCC from "opencc-js";
 import { geminiJSON } from "./gemini";
 import type { Idiom } from "./types";
 
@@ -24,61 +25,126 @@ export function missingFields(i: Partial<Idiom>): ContentField[] {
 }
 
 const SPEC: Record<ContentField, string> = {
-  meaning_cn: `"meaning_cn": "释义（简体中文，1-2句）"`,
-  meaning_vn: `"meaning_vn": "nghĩa tiếng Việt: nghĩa đen; nghĩa bóng (1-2 câu)"`,
+  meaning_cn: `"meaning_cn": "释义（简体中文，1-2句，只用简体字）"`,
+  meaning_vn: `"meaning_vn": "nghĩa tiếng Việt: nghĩa đen; nghĩa bóng (1-2 câu, 100% tiếng Việt)"`,
   char_breakdown: `"char_breakdown": "chiết tự từng chữ theo ĐÚNG định dạng 'chữ: nghĩa | chữ: nghĩa' (dấu hai chấm, KHÔNG ngoặc đơn; chữ lặp lại chỉ giải thích 1 lần; nếu là từ láy thuần như 断断续续 thì để chuỗi rỗng ''). Ví dụ 画蛇添足 -> '画: vẽ | 蛇: con rắn | 添: thêm vào | 足: chân'"`,
-  origin: `"origin": "xuất xứ (tên sách/tác giả, tiếng Trung, ngắn); không rõ thì để chuỗi rỗng"`,
-  story_cn: `"story_cn": "典故（简体中文，3-5句；没有典故则为空字符串）"`,
-  story_vn: `"story_vn": "câu chuyện/điển tích bằng tiếng Việt (3-5 câu; không có thì chuỗi rỗng)"`,
-  example_hanzi: `"example_hanzi": ["đúng 3 câu ví dụ tiếng Trung tự nhiên, mỗi câu chứa nguyên văn thành ngữ"]`,
+  origin: `"origin": "出处：书名/作者（简体中文，简短）；不确定则为空字符串"`,
+  story_cn: `"story_cn": "典故（简体中文，3-6句）。只有当该成语确有出自古籍/历史的具体故事（有人物、有情节，如百度百科「成语典故」所载）时才写；若只是“原指/本指/比喻……”之类的字面解释、或你不确定，必须返回空字符串''。绝对不要编造。只允许汉字、阿拉伯数字和中文标点，不得出现越南语、英语或其他符号"`,
+  story_vn: `"story_vn": "bản dịch SÁT NGHĨA của story_cn sang tiếng Việt chuẩn; tên người, tên đất, tên sách viết bằng ÂM HÁN VIỆT (vd. 刘备 -> Lưu Bị, 《战国策》 -> Chiến quốc sách); TUYỆT ĐỐI không có chữ Hán nào trong câu. Nếu story_cn là chuỗi rỗng thì story_vn cũng PHẢI là chuỗi rỗng ''"`,
+  example_hanzi: `"example_hanzi": ["đúng 3 câu ví dụ tiếng Trung giản thể tự nhiên, mỗi câu chứa nguyên văn thành ngữ"]`,
   example_vi: `"example_vi": ["đúng 3 bản dịch tiếng Việt tương ứng 3 câu ví dụ"]`,
-  synonyms: `"synonyms": ["0-5 thành ngữ gần nghĩa có thật"]`,
-  antonyms: `"antonyms": ["0-5 thành ngữ trái nghĩa có thật"]`,
-  confusables: `"confusables": ["0-3 mục dạng 'thành ngữ - dễ nhầm với X (giải thích ngắn tiếng Việt)'"]`,
+  synonyms: `"synonyms": ["0-5 thành ngữ gần nghĩa có thật (giản thể)"]`,
+  antonyms: `"antonyms": ["0-5 thành ngữ trái nghĩa có thật (giản thể)"]`,
+  confusables: `"confusables": ["0-3 mục LƯU Ý THẬT SỰ CÓ GIÁ TRỊ cho HỌC SINH VIỆT NAM, mỗi mục bắt đầu bằng thành ngữ tiếng Trung rồi dấu hai chấm, phần giải thích 100% tiếng Việt. Chỉ được chọn các loại: (1) dễ viết sai chữ (chữ nào hay bị viết thành chữ nào); (2) người Việt thường dịch/hiểu sai theo thói quen (vd. 亡羊补牢 hay bị dịch 'mất bò mới lo làm chuồng' nên bị hiểu là chê hối hận muộn, thật ra mang nghĩa tích cực: sai rồi sửa vẫn kịp); (3) thành ngữ khác thật sự dễ nhầm và KHÁC NHAU rõ, giải thích khác ở đâu. CẤM các câu vô giá trị kiểu 'dễ nhầm với X vì X phổ biến hơn'. Không có gì đáng lưu ý thì trả mảng rỗng []. Ví dụ: '亡羊补牢: người Việt hay dịch là “mất bò mới lo làm chuồng” nên tưởng là lời chê; thực ra khuyên sai thì sửa ngay vẫn chưa muộn.'"]`,
 };
 
 type Raw = Record<string, unknown>;
 const asList = (v: unknown): string[] =>
   Array.isArray(v) ? v.map((x) => String(x ?? "").trim()).filter(Boolean) : typeof v === "string" ? v.split(/[|,，、]/).map((x) => x.trim()).filter(Boolean) : [];
 
+/* ---------- giản thể hóa + kiểm tra định dạng ---------- */
+let t2s: ((s: string) => string) | null = null;
+/** Ép mọi chữ Hán về giản thể */
+export function toSimplified(text: string): string {
+  if (!t2s) t2s = OpenCC.Converter({ from: "tw", to: "cn" });
+  return t2s(text);
+}
+const HAN = /[\u3400-\u9fff\uf900-\ufaff]/;
+const LATIN = /[A-Za-zÀ-ỹ]/;
+/** story_cn hợp lệ: chỉ chữ Hán + số + dấu câu tiếng Trung, có nội dung kể chuyện (không phải lời giải nghĩa) */
+function validStoryCn(s: string): boolean {
+  if (!s) return false;
+  if (LATIN.test(s)) return false;
+  if (!/^[\u3400-\u9fff0-9０-９，。、；：？！“”‘’《》（）〈〉「」『』…—·\s]+$/.test(s)) return false;
+  if (s.length < 40) return false;
+  if (/^(原指|本指|原意|原义|比喻|形容|指的是|意思是|这个成语|该成语)/.test(s.trim())) return false;
+  return true;
+}
+/** story_vn hợp lệ: không còn chữ Hán */
+function cleanStoryVn(s: string): string | null {
+  const t = s.replace(/[（(][^（）()]*[\u3400-\u9fff][^（）()]*[)）]/g, "").replace(/\s{2,}/g, " ").trim();
+  return HAN.test(t) ? null : t;
+}
+/** Mục Lưu ý: "成语: giải thích tiếng Việt"; bỏ mục vô giá trị / phần giải thích lẫn tiếng Trung lạ */
+function cleanConfusable(item: string, hanzi: string): string | null {
+  const m = item.match(/^\s*([\u3400-\u9fff]{2,12}(?:\s*(?:↔|vs|và|与|和|\/)\s*[\u3400-\u9fff]{2,12})?)\s*[:：]\s*(.+)$/);
+  if (!m) return null;
+  const head = toSimplified(m[1]);
+  const body = m[2].trim();
+  if (/phổ biến hơn|thường xuất hiện nhiều hơn|hay được dùng hơn/i.test(body) && body.length < 80) return null;
+  if (!/[a-zà-ỹ]/i.test(body)) return null; // phải là tiếng Việt
+  // chữ Hán trong phần giải thích chỉ được là chữ của các thành ngữ đang so sánh / trích dẫn trong ngoặc
+  const allowed = new Set([...head, ...hanzi]);
+  const quoted = new Set([...body.matchAll(/[「“"《]([\u3400-\u9fff]{1,12})[」”"》]/g)].flatMap((x) => [...x[1]]));
+  for (const ch of body) if (HAN.test(ch) && !allowed.has(ch) && !quoted.has(ch)) return null;
+  return `${head}: ${body.replace(/\|/g, "/")}`;
+}
+
 /** Chuyển kết quả AI về đúng định dạng lưu DB (chuỗi), chỉ các cột được yêu cầu */
-export function toDbValues(raw: Raw, fields: ContentField[], hanzi: string): Partial<Record<ContentField, string>> {
+export function toDbValues(raw: Raw, fields: ContentField[], hanzi: string, existing: Partial<Idiom> = {}): Partial<Record<ContentField, string>> {
   const out: Partial<Record<ContentField, string>> = {};
+  const zhFields: ContentField[] = ["meaning_cn", "origin", "story_cn", "example_hanzi", "synonyms", "antonyms"];
   for (const f of fields) {
-    const v = raw[f];
-    if (v === undefined || v === null) continue;
+    let v = raw[f];
+    if (v === undefined || v === null) {
+      if (f === "story_cn" || f === "story_vn" || f === "confusables") v = ""; // AI bỏ trống -> EMPTY
+      else continue;
+    }
+    if (zhFields.includes(f)) v = Array.isArray(v) ? v.map((x) => toSimplified(String(x ?? ""))) : toSimplified(String(v));
     let s: string;
     if (f === "example_hanzi" || f === "example_vi") {
       const list = asList(v).slice(0, 3);
       if (f === "example_hanzi" && !list.some((x) => x.includes(hanzi))) continue;
       s = list.join("|");
     } else if (f === "synonyms" || f === "antonyms") {
-      s = asList(v).filter((x) => x !== hanzi).slice(0, 5).join(",");
+      s = asList(v).filter((x) => x !== hanzi && /^[\u3400-\u9fff]{2,12}$/.test(x)).slice(0, 5).join(",");
     } else if (f === "confusables") {
-      s = Array.isArray(v) ? asList(v).slice(0, 3).join(",") : String(v).trim();
+      const items = Array.isArray(v) ? v.map((x) => String(x ?? "")) : String(v).split(/\|/);
+      s = items.map((x) => cleanConfusable(x, hanzi)).filter(Boolean).slice(0, 3).join("|");
     } else if (f === "char_breakdown") {
-      // ép định dạng "chữ: nghĩa | chữ: nghĩa" nếu AI lỡ dùng ngoặc đơn
+      // ép định dạng "chữ: nghĩa | chữ: nghĩa" nếu AI lỡ dùng ngoặc đơn; chữ Hán về giản thể
       s = String(v)
         .split("|")
         .map((p) => p.trim().replace(/^(\S+)\s*[（(]\s*(.+?)\s*[)）]$/, "$1: $2"))
+        .map((p) => p.replace(/^([^:：]+)([:：])/, (_m, c: string, sep: string) => toSimplified(c) + sep))
         .filter(Boolean)
         .join(" | ");
+    } else if (f === "story_cn") {
+      const t = String(v).trim();
+      s = validStoryCn(t) ? t : ""; // không có / không đạt -> EMPTY
+    } else if (f === "story_vn") {
+      continue; // xử lý sau, phụ thuộc story_cn
     } else s = String(v).trim();
     out[f] = s;
+  }
+  if (fields.includes("story_vn")) {
+    const cn = out.story_cn ?? (existing.story_cn as string | null | undefined);
+    if (cn === "" ) out.story_vn = ""; // không có câu chuyện tiếng Trung -> tiếng Việt cũng EMPTY
+    else if (cn) {
+      const vn = cleanStoryVn(String(raw.story_vn ?? "").trim());
+      if (vn) out.story_vn = vn; // lẫn chữ Hán -> không lưu, để lần sau dịch lại
+    }
   }
   return out;
 }
 
 /** Gọi AI sinh các cột còn thiếu */
 export async function generateFields(i: Pick<Idiom, "hanzi" | "pinyin"> & Partial<Idiom>, fields: ContentField[]): Promise<Raw> {
+  // story_vn phụ thuộc story_cn: nếu kho đã có story_cn thì chỉ dịch; nếu story_cn đang trống ('') thì khỏi hỏi
+  const ask = fields.filter((f) => !(f === "story_vn" && i.story_cn === ""));
+  if (!ask.length) return {};
+  const storyCtx =
+    ask.includes("story_vn") && !ask.includes("story_cn") && i.story_cn
+      ? `\nstory_cn ĐÃ CÓ trong kho (hãy dịch sát đoạn này cho story_vn): ${i.story_cn}`
+      : "";
   return geminiJSON<Raw>({
-    temperature: 0.3,
+    temperature: 0.2,
     system:
-      "Bạn là chuyên gia Hán ngữ học soạn từ điển thành ngữ Trung–Việt. Chỉ dùng thông tin chính xác; không bịa điển tích (không chắc thì để chuỗi rỗng). Tiếng Trung dùng giản thể.",
+      "Bạn là chuyên gia Hán ngữ học soạn từ điển thành ngữ Trung–Việt cho học sinh Việt Nam. Chỉ dùng thông tin chính xác, đối chiếu tri thức từ các nguồn uy tín (Baidu Baike, 汉典, 成语词典). TUYỆT ĐỐI không bịa điển tích; không chắc thì trả chuỗi rỗng ''. Mọi chữ Hán phải là GIẢN THỂ.",
     prompt: `Thành ngữ: ${i.hanzi} (${i.pinyin || ""})
-Thông tin đã có: 释义: ${i.meaning_cn || "—"}; Nghĩa Việt: ${i.meaning_vn || "—"}; Xuất xứ: ${i.origin || "—"}
+Thông tin đã có: 释义: ${i.meaning_cn || "—"}; Nghĩa Việt: ${i.meaning_vn || "—"}; Xuất xứ (出处): ${i.origin || "—"}${storyCtx}
 Hãy trả về JSON object CHỈ gồm các khóa:
-{${fields.map((f) => SPEC[f]).join(",\n")}}`,
+{${ask.map((f) => SPEC[f]).join(",\n")}}`,
   });
 }
 

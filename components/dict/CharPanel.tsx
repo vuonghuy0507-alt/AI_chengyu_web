@@ -7,6 +7,7 @@ import { speak } from "@/lib/client";
 import type { CharInfo } from "@/lib/types";
 import { Bubbles } from "../Decor";
 
+import { Icon } from "@/components/pixel/Pixel";
 interface CharData {
   strokes: string[];
 }
@@ -97,16 +98,16 @@ export default function CharPanel({ chars, meanings }: { chars: CharInfo[]; mean
   };
 
   return (
-    <aside id="chars" className="water-card relative overflow-hidden rounded-[2rem] p-5">
+    <aside id="chars" className="water-card relative overflow-hidden rounded-sm p-5">
       <Bubbles count={6} className="opacity-60" />
-      <h3 className="relative mb-3 flex items-center gap-2 font-black text-sea-800">✍️ {t("c.title")}</h3>
+      <h3 className="relative mb-3 flex items-center gap-2 font-black text-sea-800"><Icon n="pencil" /> {t("c.title")}</h3>
 
       <div className="relative mb-4 grid grid-cols-4 gap-2">
         {chars.map((c, i) => (
           <button
             key={i}
             onClick={() => setIdx(i)}
-            className={`font-han rounded-2xl py-2 text-2xl font-bold transition ${i === idx ? "bg-sea-700 text-white shadow-lg" : "bg-white text-sea-800 ring-1 ring-sea-200 hover:bg-sea-50"}`}
+            className={`font-han rounded-sm py-2 text-2xl font-bold transition ${i === idx ? "bg-sea-700 text-white shadow-lg" : "bg-white text-sea-800 ring-2 ring-black hover:bg-sea-50"}`}
           >
             {c.char}
           </button>
@@ -114,45 +115,45 @@ export default function CharPanel({ chars, meanings }: { chars: CharInfo[]; mean
       </div>
 
       <div className="relative mx-auto aspect-square w-full max-w-[240px]">
-        <div ref={box} className="mizige h-full w-full rounded-2xl" />
-        <button onClick={replay} title={t("c.replay")} className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-lg shadow hover:rotate-180 transition-transform duration-500">
-          🔄
+        <div ref={box} className="mizige h-full w-full rounded-sm" />
+        <button onClick={replay} title={t("c.replay")} className="nb-press absolute right-2 top-2 z-10 grid h-10 w-10 place-items-center rounded-sm border-2 border-black bg-coral text-lg text-ink shadow-[3px_3px_0_#000]">
+          <Icon n="reload" />
         </button>
       </div>
       {practice !== "off" && (
-        <p className={`relative mt-2 text-center text-sm font-semibold ${practice === "done" ? "text-emerald-600" : "text-sea-700"}`}>
+        <p className={`relative mt-2 text-center text-sm font-semibold ${practice === "done" ? "text-emerald-700" : "text-sea-700"}`}>
           {practice === "done" ? `${t("c.done")} (${mistakes} ${t("c.mistakes")})` : `${t("c.practicing")} · ${mistakes} ${t("c.mistakes")}`}
         </p>
       )}
 
       <dl className="relative mt-4 space-y-2 text-sm">
-        <div className="flex items-center justify-between rounded-xl bg-white/80 px-3 py-2">
+        <div className="flex items-center justify-between rounded-sm bg-white px-3 py-2 border-2 border-black">
           <dt className="text-sea-700">Pinyin</dt>
           <dd className="flex items-center gap-2 font-bold text-sea-900">
             {cur.pinyin}
-            <button onClick={() => speak(cur.char)} aria-label="Nghe">🔊</button>
+            <button onClick={() => speak(cur.char)} aria-label="Nghe"><Icon n="volume" /></button>
           </dd>
         </div>
-        {!zh && <div className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 ring-1 ring-amber-200">
+        {!zh && <div className="flex items-center justify-between rounded-sm bg-amber-50 px-3 py-2 border-2 border-black">
           <dt className="text-amber-800">{t("c.hanviet")}</dt>
           <dd className="font-black capitalize text-amber-900">{cur.hanviet || "—"}</dd>
         </div>}
         {!zh && meanings[cur.char] && (
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-white/80 px-3 py-2">
+          <div className="flex items-center justify-between gap-3 rounded-sm bg-white px-3 py-2 border-2 border-black">
             <dt className="shrink-0 text-sea-700">{t("c.form")}</dt>
             <dd className="text-right font-semibold text-sea-900">{meanings[cur.char]}</dd>
           </div>
         )}
-        <div className="flex items-center justify-between rounded-xl bg-white/80 px-3 py-2">
+        <div className="flex items-center justify-between rounded-sm bg-white px-3 py-2 border-2 border-black">
           <dt className="text-sea-700">{t("c.strokes")}</dt>
           <dd className="font-bold text-sea-900">{data ? data.strokes.length : "…"}</dd>
         </div>
-        <div className="rounded-xl bg-white/80 px-3 py-2">
+        <div className="rounded-sm bg-white px-3 py-2 border-2 border-black">
           <dt className="mb-2 text-sea-700">{t("c.order")}</dt>
           <dd className="scrollbar-thin flex gap-1 overflow-x-auto pb-1">
             {data
               ? data.strokes.map((_, k) => (
-                  <svg key={k} viewBox="0 0 1024 1024" className="h-9 w-9 shrink-0 rounded-md bg-ivory ring-1 ring-sea-100">
+                  <svg key={k} viewBox="0 0 1024 1024" className="h-9 w-9 shrink-0 rounded-sm bg-ivory">
                     <g transform="translate(0, 900) scale(1, -1)">
                       {data.strokes.slice(0, k + 1).map((p, j) => (
                         <path key={j} d={p} fill={j === k ? "#ff7043" : "#0277bd"} />
@@ -163,16 +164,16 @@ export default function CharPanel({ chars, meanings }: { chars: CharInfo[]; mean
                     </g>
                   </svg>
                 ))
-              : <span className="skeleton h-9 w-full rounded-md" />}
+              : <span className="skeleton h-9 w-full rounded-sm" />}
           </dd>
         </div>
       </dl>
 
       <button
         onClick={startPractice}
-        className="wave-hover relative mt-4 w-full rounded-full bg-gradient-to-r from-teal-400 to-coral py-3 font-bold text-white shadow-lg"
+        className="nb-press relative mt-4 min-h-11 w-full rounded-sm border-3 border-black bg-kelp py-3 font-black text-ink shadow-[4px_4px_0_#000]"
       >
-        ✍️ {t("c.practice")}
+        <Icon n="pencil" /> {t("c.practice")}
       </button>
     </aside>
   );

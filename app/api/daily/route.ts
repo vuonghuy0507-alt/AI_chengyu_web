@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomIdiom } from "@/lib/data";
 import { geminiJSON, hasGemini } from "@/lib/gemini";
-import { hanvietOf } from "@/lib/hanviet";
+import { ensureHanviet, hanvietOf } from "@/lib/hanviet";
 import { isResponse, requireUser } from "@/lib/api";
 
 const FALLBACK = {
@@ -46,6 +46,7 @@ Chỉ trả về JSON: {"wish":"..."}`,
     }
   }
 
+  await ensureHanviet([idiom]);
   return NextResponse.json({
     idiom: { id: idiom.id, hanzi: idiom.hanzi, pinyin: idiom.pinyin, meaning_vn: idiom.meaning_vn || "", meaning_cn: idiom.meaning_cn || "", hsk_level: idiom.hsk_level },
     hanviet: hanvietOf(idiom.hanzi, idiom.pinyin),
