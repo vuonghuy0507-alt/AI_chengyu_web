@@ -62,7 +62,7 @@ scripts/        seed / dịch dữ liệu (cột meaning_vi, story_vi). Web tự
 - **Ảnh nhóm cung cấp**: `public/logo.png` (logo + favicon `app/icon.png`), `public/loading-boat.png` (màn chờ), `public/chatbot-avatar.jpg` (avatar Bác ngư dân). Ảnh tham chiếu gốc nằm trong `design/reference/`.
 
 ## Cập nhật 18/12/2026
-- **Gửi email ý kiến/báo lỗi** (Gmail): thêm biến môi trường trên Vercel `GMAIL_APP_PASSWORD` (App Password 16 ký tự của chengyuzhiyang@gmail.com). Tùy chọn: `GMAIL_USER` (mặc định chengyuzhiyang@gmail.com), `FEEDBACK_EMAIL_TO` (mặc định chengyuzhiyang@gmail.com). Chưa có biến này thì phản hồi vẫn được lưu, chỉ không gửi mail.
+- **Gửi email ý kiến/báo lỗi** (Gmail): thêm biến môi trường trên Vercel `GMAIL_APP_PASSWORD` (App Password 16 ký tự của chencaoyuan112007@gmail.com). Tùy chọn: `GMAIL_USER` (mặc định chencaoyuan112007@gmail.com), `FEEDBACK_EMAIL_TO` (mặc định chencaoyuan112007@gmail.com). Chưa có biến này thì phản hồi vẫn được lưu, chỉ không gửi mail.
 - **Hai file Excel riêng**: `Y_kien_nguoi_dung.xlsx` (khảo sát + sao + góp ý, kèm trang tổng hợp) và `Bao_loi_thanh_ngu.xlsx` (báo lỗi + tên thành ngữ). Mỗi phản hồi mới -> dựng lại toàn bộ file -> gửi email + lưu bản mới nhất ở Supabase Storage `app-data/exports/`.
 - **Câu hỏi khảo sát**: sửa trong `lib/survey.ts` (cột Excel tự đổi theo).
 - **Dữ liệu phụ không cần SQL**: bộ thẻ, lịch sử tra cứu (tự xóa sau 7 ngày), ý kiến, báo lỗi, âm Hán Việt bổ sung được lưu dạng JSON trong Supabase Storage bucket riêng tư `app-data` (máy chủ tự tạo bằng `SUPABASE_SERVICE_ROLE_KEY`). Ảnh đại diện: bucket `avatars` cũng tự tạo.
