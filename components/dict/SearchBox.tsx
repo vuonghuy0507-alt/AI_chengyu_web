@@ -31,7 +31,7 @@ export default function SearchBox({
   compact?: boolean;
 }) {
   const { t } = useLang();
-  const { toast } = useApp();
+  const { toast, user } = useApp();
   const [q, setQ] = useState(initial);
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<IdiomLite[]>([]);
@@ -43,6 +43,21 @@ export default function SearchBox({
   const [listening, setListening] = useState(false);
   const [hand, setHand] = useState(false);
   const [active, setActive] = useState(-1);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Lịch sử tra cứu (tự xóa sau 7 ngày) — hiện khi bấm vào ô tìm kiếm còn trống
+  type Hist = { id: string; hanzi: string; pinyin: string };
+  const [hist, setHist] = useState<Hist[] | null>(null);
+  const loadHist = () => {
+    if (user) fetch("/api/history", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { items: [] })).then((r: { items: Hist[] }) => setHist(r.items || [])).catch(() => setHist([]));
+  };
+  useEffect(() => {
+    if (user && document.activeElement === inputRef.current) loadHist();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+  const delHist = async (id?: string) => {
+    setHist((h) => (id ? (h || []).filter((x) => x.id !== id) : []));
+    await fetch("/api/history", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(id ? { action: "remove", id } : { action: "clear" }) }).catch(() => {});
+  };
   const recRef = useRef<SR | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const reqId = useRef(0);
@@ -189,7 +204,7 @@ export default function SearchBox({
             <span className="block truncate text-sm font-semibold text-deep">{item.pinyin}</span>
             <span className="block truncate text-xs text-ink/75">{item.meaning_vn || ("meaning_cn" in item ? item.meaning_cn : "")}</span>
           </span>
-          {hsk && <span className="rounded-sm border-2 border-black bg-buoy px-1.5 text-[10px] font-black text-ink">{hsk}</span>}
+          {hsk && <span className="rounded-sm border-2 border-black bg-buoy px-1.5 text-[10px] font-bold text-ink">{hsk}</span>}
           {ai && <span className="ai-badge rounded-sm px-2 py-0.5 text-[10px] font-bold"><Icon n="sparkles" /> AI</span>}
           {notInDb && <span className="text-[10px] text-deep">({t("search.notInDb")})</span>}
         </button>
@@ -202,10 +217,18 @@ export default function SearchBox({
       <div className={`relative flex items-center gap-0.5 rounded-sm border-3 border-black bg-white shadow-[4px_4px_0_#000] focus-within:border-primary sm:gap-1 ${compact ? "p-1 pl-2" : "p-1.5 pl-2 sm:pl-4"}`}>
         <Shell className={`${compact ? "h-6 w-6" : "h-6 w-6 sm:h-8 sm:w-8"} shrink-0`} />
         <input
+          ref={inputRef}
           value={q}
           autoFocus={autoFocus}
           onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(-1); }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            setOpen(true);
+            loadHist();
+          }}
+          onClick={() => {
+            setOpen(true);
+            if (!hist) loadHist();
+          }}
           onKeyDown={onKey}
           placeholder={listening ? t("search.listening") : t("search.ph")}
           className={`min-w-0 flex-1 bg-transparent px-1.5 text-ink outline-none placeholder:text-[#5B6B7B] sm:px-2 ${compact ? "py-2 text-sm" : "py-3 text-base sm:text-lg"}`}
@@ -235,6 +258,33 @@ export default function SearchBox({
         </button>
       </div>
 
+      {open && !q.trim() && !!hist?.length && (
+        <div className="glass animate-pop absolute inset-x-0 top-full z-40 mt-2 max-h-[60vh] overflow-y-auto rounded-sm p-2 scrollbar-thin">
+          <div className="flex items-center justify-between gap-2 px-2 pb-2">
+            <p className="text-xs font-black uppercase tracking-wide text-ink"><Icon n="hourglass" /> {t("hist.title")}</p>
+            <button onMouseDown={(e) => e.preventDefault()} onClick={() => delHist()} className="min-h-8 rounded-sm border-2 border-black bg-white px-2 text-xs font-bold text-red-700 hover:bg-reef hover:text-ink">
+              <Icon n="trash" /> {t("hist.clear")}
+            </button>
+          </div>
+          <ul className="space-y-1">
+            {hist.map((h) => (
+              <li key={h.id} className="flex items-center gap-1">
+                <button
+                  onClick={() => pick({ id: h.id, hanzi: h.hanzi, pinyin: h.pinyin } as IdiomLite)}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-sm border-2 border-transparent px-3 py-1.5 text-left hover:border-black hover:bg-sand"
+                >
+                  <span className="font-han shrink-0 text-lg font-bold text-ink">{h.hanzi}</span>
+                  <span className="truncate text-sm font-semibold text-deep">{h.pinyin}</span>
+                </button>
+                <button onMouseDown={(e) => e.preventDefault()} onClick={() => delHist(h.id)} aria-label={`${t("hist.remove")} ${h.hanzi}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-sm border-2 border-black bg-white text-ink hover:bg-reef">
+                  <Icon n="close" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="px-2 pt-2 text-[11px] font-medium text-ink/60">{t("hist.note")}</p>
+        </div>
+      )}
       {open && q.trim() && (
         <div className="glass animate-pop absolute inset-x-0 top-full z-40 mt-2 max-h-[60vh] overflow-y-auto rounded-sm p-2 scrollbar-thin">
           {loading && !results.length && <div className="skeleton m-2 h-10 rounded-sm" />}

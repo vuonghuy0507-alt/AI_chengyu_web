@@ -5,7 +5,7 @@ import { useLang } from "@/lib/i18n";
 import { speak } from "@/lib/client";
 import { hskLabel } from "@/lib/types";
 
-import { Icon, Sprite } from "@/components/pixel/Pixel";
+import { Icon } from "@/components/pixel/Pixel";
 export interface DailyData {
   idiom: { id: string; hanzi: string; pinyin: string; meaning_vn: string; meaning_cn?: string; hsk_level: string | number | null };
   hanviet: string;
@@ -26,20 +26,7 @@ export default function FishCard({ data, compact = false }: { data: DailyData; c
       transition={{ duration: 0.7, ease: (p: number) => Math.floor(p * 7) / 7 }}
       className="relative mx-auto w-full max-w-2xl"
     >
-      {/* cá chép pixel ôm bảng gỗ (dựng lại theo ảnh nhóm gửi) */}
-      <div aria-hidden className="animate-bob pointer-events-none absolute -inset-x-[6%] -inset-y-6 sm:-inset-x-[9%] sm:-inset-y-10">
-        <Sprite name="koi" className="h-full w-full" />
-      </div>
-      {[
-        { l: "4%", t: "8%", s: 14, d: 0 },
-        { l: "9%", t: "-2%", s: 10, d: 0.6 },
-        { l: "94%", t: "70%", s: 12, d: 1.1 },
-      ].map((b, i) => (
-        <span key={i} aria-hidden className="absolute animate-float" style={{ left: b.l, top: b.t, width: b.s, height: b.s, animationDelay: `${b.d}s` }}>
-          <Sprite name="bubble" className="h-full w-full" />
-        </span>
-      ))}
-      <div className={`relative mx-auto ${compact ? "w-[78%] py-4" : "w-[80%] py-6 sm:w-[70%] sm:py-8"}`}>
+      <div className={`relative mx-auto ${compact ? "w-full" : "w-full sm:w-[86%]"}`}>
         {/* bảng gỗ: khung nâu, đinh góc, mặt giấy kem */}
         <div className="relative rounded-sm border-3 border-black bg-[#A86B35] p-2 shadow-[6px_6px_0_#000] sm:p-3">
           {["left-1 top-1", "right-1 top-1", "left-1 bottom-1", "right-1 bottom-1"].map((pos) => (
@@ -49,7 +36,7 @@ export default function FishCard({ data, compact = false }: { data: DailyData; c
             <p className="text-[11px] font-black uppercase tracking-[0.3em] text-amber-700">{t("home.today")}</p>
             <div className="mt-1 flex items-center gap-2">
               <p className={`font-han font-black tracking-[0.18em] text-ink ${compact ? "text-4xl" : "text-4xl sm:text-6xl"}`}>{data.idiom.hanzi}</p>
-              <button onClick={() => speak(data.idiom.hanzi)} className="nb-press grid h-11 w-11 place-items-center rounded-sm border-2 border-black bg-white text-lg text-ink shadow-[3px_3px_0_#000]" aria-label={t("d.listen")}><Icon n="volume" /></button>
+              <button onClick={() => speak(data.idiom.hanzi)} className="nb-press grid h-11 w-11 place-items-center rounded-sm border-2 border-black bg-coral text-lg text-ink shadow-[3px_3px_0_#000]" aria-label={t("d.listen")}><Icon n="volume" /></button>
             </div>
             <p className="mt-1 text-lg font-bold text-deep">{data.idiom.pinyin}</p>
             <div className="mt-1 flex flex-wrap justify-center gap-2 text-xs">

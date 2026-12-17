@@ -59,7 +59,6 @@ export function useApp() {
   return c;
 }
 
-const NO_CHROME = ["/login", "/signup", "/reset-password", "/terms", "/privacy"];
 
 function Inner({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -185,7 +184,6 @@ function Inner({ children }: { children: ReactNode }) {
 
   const openChat = useCallback((prefill?: string) => setChatRequest({ text: prefill || "", n: Date.now() }), []);
 
-  const chrome = !NO_CHROME.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
   return (
     <Ctx.Provider
@@ -195,7 +193,8 @@ function Inner({ children }: { children: ReactNode }) {
       <MotionConfig reducedMotion="user" transition={{ duration: 0.16, ease: (p: number) => Math.floor(p * 4) / 4 }}>
       {children}
       <GlobalLoading active={loading} />
-      <ConsentGate enabled={chrome} />
+      {/* Điều khoản chỉ hỏi MỘT lần: khi lần đầu mở trang đăng nhập / đăng ký (đã đồng ý thì không hiện lại) */}
+      <ConsentGate enabled={pathname === "/login" || pathname === "/signup"} />
       <div className="pointer-events-none fixed left-1/2 top-20 z-[200] flex -translate-x-1/2 flex-col items-center gap-2">
         {toasts.map((t) => (
           <div

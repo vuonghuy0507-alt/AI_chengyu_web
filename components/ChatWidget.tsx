@@ -109,10 +109,10 @@ export default function ChatWidget() {
         onClick={() => setOpen(true)}
         aria-label={t("chat.title")}
         title={t("chat.title")}
-        className={`nb-press fixed bottom-5 right-4 z-[90] h-16 w-16 rounded-sm border-3 border-black bg-white shadow-[4px_4px_0_#000] ${open ? "pointer-events-none opacity-0" : "animate-float"}`}
+        className={`nb-press fixed bottom-5 right-4 z-[90] h-16 w-16 rounded-full border-3 border-black bg-sky-300 shadow-[4px_4px_0_#000] ${open ? "pointer-events-none opacity-0" : "animate-float"}`}
       >
         <FisherAvatar className="h-full w-full" />
-        <span className="animate-blink absolute -right-1.5 -top-1.5 h-4 w-4 border-2 border-black bg-coral" />
+        <span className="animate-blink absolute -right-0.5 -top-0.5 h-4 w-4 rounded-full border-2 border-black bg-coral" />
       </button>
 
       {open && (
@@ -121,7 +121,7 @@ export default function ChatWidget() {
           className="animate-pop fixed inset-x-2 bottom-2 z-[95] flex h-[78vh] flex-col overflow-hidden rounded-sm border-3 border-black bg-white shadow-[6px_6px_0_#000] sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[600px] sm:w-[400px]"
         >
           <header className="relative flex items-center gap-3 border-b-3 border-black bg-deep px-4 py-3 text-white">
-            <div className="h-11 w-11 overflow-hidden rounded-sm border-2 border-black bg-white">
+            <div className="h-11 w-11 overflow-hidden rounded-full border-2 border-black bg-sky-300">
               <FisherAvatar className="h-full w-full" />
             </div>
             <div className="min-w-0 flex-1">
@@ -138,12 +138,12 @@ export default function ChatWidget() {
               </p>
             </div>
             <button title={t("chat.clear")} onClick={() => { abortRef.current?.abort(); setMessages([]); }} className="nb-press grid h-10 w-10 place-items-center rounded-sm border-2 border-black bg-white text-ink shadow-[2px_2px_0_#000]"><Icon n="eraser" /></button>
-            <button title={t("common.close")} onClick={() => setOpen(false)} className="nb-press grid h-10 w-10 place-items-center rounded-sm border-2 border-black bg-buoy text-lg font-black leading-none text-ink shadow-[2px_2px_0_#000]">—</button>
+            <button title={t("common.close")} onClick={() => setOpen(false)} className="nb-press grid h-10 w-10 place-items-center rounded-sm border-2 border-black bg-buoy text-lg font-bold leading-none text-ink shadow-[2px_2px_0_#000]">—</button>
           </header>
 
           <div className="scrollbar-thin flex-1 space-y-3 overflow-y-auto bg-sand px-3 py-4 text-sm">
             <div className="flex gap-2">
-              <span className="h-8 w-8 shrink-0 overflow-hidden rounded-sm border-2 border-black bg-white"><FisherAvatar className="h-full w-full" /></span>
+              <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full border-2 border-black bg-sky-300"><FisherAvatar className="h-full w-full" /></span>
               <div className="rounded-sm border-2 border-black bg-white px-3 py-2 text-ink shadow-[3px_3px_0_#000]">{t("chat.hello")}</div>
             </div>
             {messages.map((m, i) =>
@@ -153,7 +153,7 @@ export default function ChatWidget() {
                 </div>
               ) : (
                 <div key={i} className="group flex gap-2">
-                  <span className="h-8 w-8 shrink-0 overflow-hidden rounded-sm border-2 border-black bg-white"><FisherAvatar className="h-full w-full" /></span>
+                  <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full border-2 border-black bg-sky-300"><FisherAvatar className="h-full w-full" /></span>
                   <div className="max-w-[85%] rounded-sm border-2 border-black bg-white px-3 py-2 leading-relaxed text-ink shadow-[3px_3px_0_#000]">
                     {m.content ? (
                       <>

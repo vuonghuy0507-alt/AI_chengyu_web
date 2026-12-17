@@ -38,7 +38,7 @@ export default function ExerciseExplanation({
         {hanzi && (
           <p>
             <span className="text-xs font-bold text-deep">{t("ex.answer")}: </span>
-            <span className="font-han text-2xl font-black tracking-widest text-sea-900">{hanzi}</span>
+            <span className="font-han text-2xl font-bold tracking-[0.06em] text-sea-900">{hanzi}</span>
           </p>
         )}
         {pinyin && <p className="font-semibold text-sea-700">{pinyin}</p>}

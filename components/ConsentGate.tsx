@@ -7,7 +7,7 @@ import { lsGet, lsSet } from "@/lib/client";
 import { LEGAL_VERSION } from "@/lib/legal/content";
 
 import { Icon } from "@/components/pixel/Pixel";
-/** Bắt buộc đồng ý Điều khoản & Chính sách bảo mật trước khi dùng web (lưu theo phiên bản điều khoản) */
+/** Hộp đồng ý Điều khoản & Chính sách bảo mật — chỉ hiện ở trang đăng nhập/đăng ký, một lần duy nhất trên mỗi trình duyệt (lưu theo phiên bản điều khoản) */
 export default function ConsentGate({ enabled }: { enabled: boolean }) {
   const { t } = useLang();
   const [need, setNeed] = useState(false);

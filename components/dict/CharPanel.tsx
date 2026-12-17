@@ -116,7 +116,7 @@ export default function CharPanel({ chars, meanings }: { chars: CharInfo[]; mean
 
       <div className="relative mx-auto aspect-square w-full max-w-[240px]">
         <div ref={box} className="mizige h-full w-full rounded-sm" />
-        <button onClick={replay} title={t("c.replay")} className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-sm bg-white text-lg shadow hover:rotate-180 transition-transform duration-500">
+        <button onClick={replay} title={t("c.replay")} className="nb-press absolute right-2 top-2 z-10 grid h-10 w-10 place-items-center rounded-sm border-2 border-black bg-coral text-lg text-ink shadow-[3px_3px_0_#000]">
           <Icon n="reload" />
         </button>
       </div>
