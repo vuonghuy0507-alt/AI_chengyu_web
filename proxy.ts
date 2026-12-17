@@ -4,7 +4,17 @@ import { NextResponse, type NextRequest } from "next/server";
 // Các trang không cần đăng nhập
 const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/terms", "/privacy", "/reset-password"];
 
+// Địa chỉ cũ -> địa chỉ chính mới (giữ nguyên đường dẫn và tham số)
+const OLD_HOSTS = ["ai-chengyu-web.vercel.app"];
+const MAIN_HOST = "chengyu-ocean.vercel.app";
+
 export async function proxy(request: NextRequest) {
+  const host = (request.headers.get("host") || "").toLowerCase();
+  if (OLD_HOSTS.includes(host)) {
+    const to = new URL(request.nextUrl.pathname + request.nextUrl.search, `https://${MAIN_HOST}`);
+    return NextResponse.redirect(to, 308);
+  }
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   // Chế độ demo (chưa cấu hình Supabase): cho qua hết
