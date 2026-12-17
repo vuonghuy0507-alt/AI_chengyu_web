@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getIdiomsByHanziFull, searchIdioms } from "@/lib/data";
 import { geminiJSON, hasGemini } from "@/lib/gemini";
-import { hanvietOf } from "@/lib/hanviet";
+import { ensureHanviet, hanvietOf } from "@/lib/hanviet";
 import { errorJson, isResponse, requireUser } from "@/lib/api";
 import { splitPipe, type Idiom } from "@/lib/types";
 import type { ExprItem } from "@/lib/polish";
@@ -47,6 +47,7 @@ export async function POST(req: Request) {
 
   if (!hasGemini()) {
     const full = await getIdiomsByHanziFull(dbHits.map((d) => d.hanzi));
+    await ensureHanviet(full);
     return NextResponse.json({ items: full.slice(0, 4).map((i) => toItem(i, undefined, zh)), ai: false });
   }
 
@@ -74,6 +75,7 @@ Chỉ trả về JSON: {"idioms":[{"hanzi":"","cn_explain":"","context_good":"",
   // RÀNG BUỘC: chỉ giữ thành ngữ có trong kho dữ liệu của web
   const names = [...picks.map((p) => p.hanzi.trim()), ...dbHits.map((d) => d.hanzi)];
   const rows = await getIdiomsByHanziFull(names);
+  await ensureHanviet(rows);
   const byHanzi = new Map(rows.map((r) => [r.hanzi, r]));
   const out: ExprItem[] = [];
   for (const p of picks) {
