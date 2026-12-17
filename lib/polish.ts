@@ -19,6 +19,8 @@ export interface EssaySuggestion {
   meaning_vn: string;
   /** Cụm viết lại (đã lồng thành ngữ) để thay cho đoạn gốc */
   replacement: string;
+  /** vì sao hợp với câu/bài này (ngắn, theo ngôn ngữ giao diện) */
+  note?: string;
 }
 
 export interface EssaySpan {
@@ -26,6 +28,22 @@ export interface EssaySpan {
   end: number;
   text: string;
   suggestions: EssaySuggestion[];
+}
+
+/** Chỗ nâng cấp từ vựng / câu chữ (không phải thành ngữ): từ gì -> thành gì */
+export interface EssayUpgrade {
+  start: number;
+  end: number;
+  text: string;
+  to: string;
+  /** lý do ngắn (theo ngôn ngữ giao diện) */
+  note?: string;
+}
+
+export interface EssayResult {
+  text: string;
+  spans: EssaySpan[];
+  upgrades: EssayUpgrade[];
 }
 
 export const ESSAY_LIMIT = 1000;

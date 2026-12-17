@@ -1,11 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLang } from "@/lib/i18n";
 import { api, copyText, speak } from "@/lib/client";
 import { hskLabel } from "@/lib/types";
-import { countHan, ESSAY_LIMIT, type EssaySpan, type ExprItem } from "@/lib/polish";
+import { countHan, ESSAY_LIMIT, type EssayResult, type EssaySpan, type EssayUpgrade, type ExprItem } from "@/lib/polish";
 import { useApp } from "@/components/AppProvider";
 import { Bubbles, Shell } from "@/components/Decor";
 import { RealFish } from "@/components/ocean/SeaLife";
@@ -158,24 +158,84 @@ function ExprView() {
 }
 
 /* ---------------------------- 1.2 Thổi hồn văn chương ---------------------------- */
-function SpanMark({ span, choice, onChoose }: { span: EssaySpan; choice: number; onChoose: (k: number) => void }) {
-  const { t, lang } = useLang();
+/** Popup gợi ý giữ nguyên khi di chuột từ chữ sang popup (cầu nối + trễ khi rời), chạm để mở trên di động */
+function useHoverPopup() {
   const [open, setOpen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const box = useRef<HTMLSpanElement | null>(null);
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  const show = () => {
+    cancel();
+    setOpen(true);
+  };
+  const hide = () => {
+    cancel();
+    timer.current = setTimeout(() => setOpen(false), 280);
+  };
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  useEffect(() => cancel, []);
+  return {
+    open,
+    setOpen,
+    box,
+    bind: {
+      onPointerEnter: (e: React.PointerEvent) => e.pointerType === "mouse" && show(),
+      onPointerLeave: (e: React.PointerEvent) => e.pointerType === "mouse" && hide(),
+    },
+  };
+}
+
+/** Khung popup: pt-2 làm "cầu" vô hình nối chữ với popup để chuột đi qua không bị đóng */
+function PopupShell({ children, label }: { children: React.ReactNode; label: string }) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const [dx, setDx] = useState(0);
+  // giữ popup nằm gọn trong màn hình (điện thoại hẹp / chữ sát mép)
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    if (r.left < 8) setDx(8 - r.left);
+    else if (r.right > vw - 8) setDx(vw - 8 - r.right);
+  }, []);
   return (
-    <span
-      className="relative inline"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-    >
+    <span ref={ref} style={{ transform: `translateX(calc(-50% + ${dx}px))` }} className="absolute left-1/2 top-full z-40 block w-72 max-w-[86vw] pt-2" role="dialog" aria-label={label}>
+      <span className="glass animate-pop block rounded-sm p-2 text-left font-sans text-sm leading-normal">{children}</span>
+    </span>
+  );
+}
+
+function SpanMark({ span, choice, onChoose }: { span: EssaySpan; choice: number; onChoose: (k: number) => void }) {
+  const { t } = useLang();
+  const { open, setOpen, box, bind } = useHoverPopup();
+  return (
+    <span ref={box} className="relative inline" {...bind}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
         className={`cursor-pointer rounded-sm px-0.5 underline decoration-[3px] underline-offset-[6px] transition ${choice >= 0 ? "bg-emerald-50 decoration-emerald-500" : "decoration-coral hover:bg-coral/10"}`}
       >
         {span.text}
       </button>
       {open && (
-        <span className="glass animate-pop absolute left-1/2 top-full z-30 mt-1 block w-72 -translate-x-1/2 rounded-sm p-2 text-left font-sans text-sm leading-normal shadow-2xl">
+        <PopupShell label={t("p.idiomPick")}>
+          <span className="mb-1 block px-1 text-[11px] font-bold uppercase tracking-wide text-sea-700">{t("p.idiomPick")}</span>
           {span.suggestions.map((s, k) => (
             <button
               key={s.hanzi}
@@ -188,26 +248,68 @@ function SpanMark({ span, choice, onChoose }: { span: EssaySpan; choice: number;
                 <span className="text-xs font-semibold text-deep">{s.pinyin}</span>
                 {choice === k && <span className="ml-auto text-emerald-700"><Icon n="check" /></span>}
               </span>
-              {lang !== "zh" && <span className="block text-xs text-sea-800">{s.meaning_vn}</span>}
+              {s.meaning_vn && <span className="block text-xs text-sea-800">{s.meaning_vn}</span>}
               {s.replacement !== s.hanzi && <span className="font-han mt-0.5 block text-xs text-deep">→ {s.replacement}</span>}
+              {s.note && <span className="mt-0.5 block text-[11px] italic text-sea-700">{s.note}</span>}
             </button>
           ))}
           <button type="button" onClick={() => { onChoose(-1); setOpen(false); }} className={`mt-1 block w-full rounded-sm px-3 py-1.5 text-left text-xs font-semibold ${choice === -1 ? "bg-sea-100 text-sea-800" : "text-deep hover:bg-sea-50"}`}>
             <Icon n="repeat" /> {t("p.keep")}
           </button>
-        </span>
+        </PopupShell>
       )}
     </span>
   );
 }
+
+function UpgradeMark({ up, on, onToggle }: { up: EssayUpgrade; on: boolean; onToggle: (v: boolean) => void }) {
+  const { t } = useLang();
+  const { open, setOpen, box, bind } = useHoverPopup();
+  return (
+    <span ref={box} className="relative inline" {...bind}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className={`cursor-pointer rounded-sm px-0.5 underline decoration-dotted decoration-[3px] underline-offset-[6px] transition ${on ? "bg-primary/10 decoration-primary" : "decoration-deep/50 hover:bg-primary/10"}`}
+      >
+        {up.text}
+      </button>
+      {open && (
+        <PopupShell label={t("p.vocabUp")}>
+          <span className="mb-1 block px-1 text-[11px] font-bold uppercase tracking-wide text-sea-700">{t("p.vocabUp")}</span>
+          <button
+            type="button"
+            onClick={() => { onToggle(true); setOpen(false); }}
+            className={`block w-full rounded-sm px-3 py-2 text-left transition ${on ? "bg-primary/15" : "hover:bg-sea-100"}`}
+          >
+            <span className="flex items-center gap-2">
+              <span className="font-han text-base text-sea-700 line-through decoration-2">{up.text}</span>
+              <span className="text-deep">→</span>
+              <span className="font-han text-lg font-bold text-deep">{up.to}</span>
+              {on && <span className="ml-auto text-emerald-700"><Icon n="check" /></span>}
+            </span>
+            {up.note && <span className="mt-0.5 block text-[11px] italic text-sea-700">{up.note}</span>}
+          </button>
+          <button type="button" onClick={() => { onToggle(false); setOpen(false); }} className={`mt-1 block w-full rounded-sm px-3 py-1.5 text-left text-xs font-semibold ${!on ? "bg-sea-100 text-sea-800" : "text-deep hover:bg-sea-50"}`}>
+            <Icon n="repeat" /> {t("p.keep")}
+          </button>
+        </PopupShell>
+      )}
+    </span>
+  );
+}
+
+type EssayPiece = { kind: "text"; text: string } | { kind: "span"; idx: number } | { kind: "up"; idx: number };
 
 function EssayView() {
   const { t, lang } = useLang();
   const { toast } = useApp();
   const [text, setText] = useState("");
   const [state, setState] = useState<"input" | "loading" | "done">("input");
-  const [result, setResult] = useState<{ text: string; spans: EssaySpan[] } | null>(null);
+  const [result, setResult] = useState<EssayResult | null>(null);
   const [choices, setChoices] = useState<number[]>([]);
+  const [upOn, setUpOn] = useState<boolean[]>([]);
   const n = countHan(text);
   const tooLong = n > ESSAY_LIMIT;
 
@@ -215,9 +317,11 @@ function EssayView() {
     if (!text.trim() || tooLong || state === "loading") return;
     setState("loading");
     try {
-      const [r] = await Promise.all([api<{ text: string; spans: EssaySpan[] }>("/api/polish/essay", { json: { text, lang } }), minWait(1000)]);
-      setResult(r);
-      setChoices(r.spans.map(() => 0)); // mặc định: bản tối ưu sẵn = gợi ý đầu tiên
+      const [r] = await Promise.all([api<EssayResult>("/api/polish/essay", { json: { text, lang } }), minWait(1000)]);
+      const res: EssayResult = { text: r.text, spans: r.spans || [], upgrades: r.upgrades || [] };
+      setResult(res);
+      setChoices(res.spans.map(() => 0)); // mặc định: bản tối ưu sẵn = gợi ý đầu tiên
+      setUpOn(res.upgrades.map(() => true));
       setState("done");
     } catch (e) {
       toast((e as Error).message, "error");
@@ -226,14 +330,19 @@ function EssayView() {
   };
 
   const pieces = useMemo(() => {
-    if (!result) return [];
-    const out: ({ kind: "text"; text: string } | { kind: "span"; idx: number })[] = [];
+    if (!result) return [] as EssayPiece[];
+    const marks = [
+      ...result.spans.map((s, idx) => ({ start: s.start, end: s.end, p: { kind: "span", idx } as EssayPiece })),
+      ...result.upgrades.map((u, idx) => ({ start: u.start, end: u.end, p: { kind: "up", idx } as EssayPiece })),
+    ].sort((a, b) => a.start - b.start);
+    const out: EssayPiece[] = [];
     let pos = 0;
-    result.spans.forEach((s, idx) => {
-      if (s.start > pos) out.push({ kind: "text", text: result.text.slice(pos, s.start) });
-      out.push({ kind: "span", idx });
-      pos = s.end;
-    });
+    for (const m of marks) {
+      if (m.start < pos) continue; // phòng trường hợp chồng lấn
+      if (m.start > pos) out.push({ kind: "text", text: result.text.slice(pos, m.start) });
+      out.push(m.p);
+      pos = m.end;
+    }
     if (pos < result.text.length) out.push({ kind: "text", text: result.text.slice(pos) });
     return out;
   }, [result]);
@@ -243,22 +352,26 @@ function EssayView() {
       pieces
         .map((p) => {
           if (p.kind === "text") return p.text;
+          if (p.kind === "up") return upOn[p.idx] ? result!.upgrades[p.idx].to : result!.upgrades[p.idx].text;
           const s = result!.spans[p.idx];
           const c = choices[p.idx];
           return c >= 0 ? s.suggestions[c].replacement : s.text;
         })
         .join(""),
-    [pieces, choices, result]
+    [pieces, choices, upOn, result]
   );
 
   if (state === "loading") return <FisherLoading text={t("p.analyzing")} compact />;
 
   if (state === "done" && result) {
+    const total = result.spans.length + result.upgrades.length;
+    const idiomChanges = result.spans.map((s, i) => ({ s, c: choices[i] })).filter((x) => x.c >= 0);
+    const vocabChanges = result.upgrades.filter((_, i) => upOn[i]);
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center gap-3">
           <p className="rounded-sm bg-coral/10 px-4 py-1.5 text-sm font-bold text-[#C2410C] border-2 border-black">
-            <Icon n="coral" /> {result.spans.length} {t("p.found")}
+            <Icon n="coral" /> {total} {t("p.found")}
           </p>
           <button onClick={() => setState("input")} className="nb-press rounded-sm bg-white px-4 py-1.5 text-sm font-semibold text-sea-700 shadow border-2 border-black">
             <Icon n="pencil" /> {t("p.edit")}
@@ -266,20 +379,29 @@ function EssayView() {
         </div>
 
         <section className="water-card rounded-sm p-6">
-          <h3 className="mb-3 font-bold text-sea-800"><Icon n="script" /> {t("p.original")}</h3>
-          {result.spans.length === 0 && <p className="mb-3 text-sm text-sea-700">{t("p.noSpan")}</p>}
+          <h3 className="mb-2 font-bold text-sea-800"><Icon n="script" /> {t("p.original")}</h3>
+          {total === 0 ? (
+            <p className="mb-3 text-sm text-sea-700">{t("p.noSpan")}</p>
+          ) : (
+            <p className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-sea-700">
+              <span><span className="underline decoration-coral decoration-[3px] underline-offset-4">成语</span> — {t("p.legendIdiom")}</span>
+              <span><span className="underline decoration-dotted decoration-primary decoration-[3px] underline-offset-4">词语</span> — {t("p.legendVocab")}</span>
+            </p>
+          )}
           <div className="font-han whitespace-pre-wrap rounded-sm bg-ivory p-5 text-lg leading-[2.4] text-sea-900 border-3 border-black">
             {pieces.map((p, k) =>
               p.kind === "text" ? (
                 <span key={k}>{p.text}</span>
-              ) : (
+              ) : p.kind === "span" ? (
                 <SpanMark key={k} span={result.spans[p.idx]} choice={choices[p.idx]} onChoose={(c) => setChoices((cs) => cs.map((x, i) => (i === p.idx ? c : x)))} />
+              ) : (
+                <UpgradeMark key={k} up={result.upgrades[p.idx]} on={upOn[p.idx]} onToggle={(v) => setUpOn((us) => us.map((x, i) => (i === p.idx ? v : x)))} />
               )
             )}
           </div>
         </section>
 
-        <section className="relative overflow-hidden rounded-sm bg-emerald-50 p-6 shadow-lg border-2 border-black">
+        <section className="relative rounded-sm bg-emerald-50 p-6 shadow-lg border-2 border-black">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h3 className="font-bold text-emerald-800"><Icon n="sparkles" /> {t("p.improved")}</h3>
             <button onClick={async () => { if (await copyText(improvedText)) toast(t("toast.copied")); }} className="nb-press ml-auto rounded-sm bg-white px-4 py-1.5 text-sm font-semibold text-sea-700 shadow border-2 border-black">
@@ -289,15 +411,61 @@ function EssayView() {
           <div className="font-han whitespace-pre-wrap rounded-sm bg-white p-5 text-lg leading-[2.4] text-sea-900 border-3 border-black">
             {pieces.map((p, k) => {
               if (p.kind === "text") return <span key={k}>{p.text}</span>;
+              if (p.kind === "up") {
+                const u = result.upgrades[p.idx];
+                return upOn[p.idx] ? (
+                  <mark key={k} title={`${u.text} → ${u.to}`} className="rounded-sm bg-primary/15 px-0.5 font-bold text-deep">{u.to}</mark>
+                ) : (
+                  <span key={k}>{u.text}</span>
+                );
+              }
               const s = result.spans[p.idx];
               const c = choices[p.idx];
               return c >= 0 ? (
-                <mark key={k} className="rounded bg-emerald-100 px-0.5 font-bold text-emerald-800">{s.suggestions[c].replacement}</mark>
+                <mark key={k} title={`${s.text} → ${s.suggestions[c].hanzi}`} className="rounded-sm bg-emerald-100 px-0.5 font-bold text-emerald-800">{s.suggestions[c].replacement}</mark>
               ) : (
                 <span key={k}>{s.text}</span>
               );
             })}
           </div>
+
+          {(idiomChanges.length > 0 || vocabChanges.length > 0) && (
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              {idiomChanges.length > 0 && (
+                <div className="rounded-sm border-2 border-black bg-white p-4">
+                  <h4 className="mb-2 text-sm font-bold text-emerald-800"><Icon n="coral" /> {t("p.chIdiom")} ({idiomChanges.length})</h4>
+                  <ol className="space-y-2 text-sm">
+                    {idiomChanges.map(({ s, c }) => (
+                      <li key={s.start} className="border-l-4 border-kelp pl-2">
+                        <span className="font-han text-sea-700 line-through decoration-2">{s.text}</span>
+                        <span className="mx-1 text-deep">→</span>
+                        <span className="font-han font-bold text-emerald-800">{s.suggestions[c].replacement}</span>
+                        <span className="mt-0.5 block text-xs text-sea-700">
+                          <span className="font-han font-bold text-[#C2410C]">{s.suggestions[c].hanzi}</span> · {s.suggestions[c].pinyin}
+                          {s.suggestions[c].meaning_vn ? ` — ${s.suggestions[c].meaning_vn}` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              {vocabChanges.length > 0 && (
+                <div className="rounded-sm border-2 border-black bg-white p-4">
+                  <h4 className="mb-2 text-sm font-bold text-deep"><Icon n="sparkles" /> {t("p.chVocab")} ({vocabChanges.length})</h4>
+                  <ol className="space-y-2 text-sm">
+                    {vocabChanges.map((u) => (
+                      <li key={u.start} className="border-l-4 border-primary pl-2">
+                        <span className="font-han text-sea-700 line-through decoration-2">{u.text}</span>
+                        <span className="mx-1 text-deep">→</span>
+                        <span className="font-han font-bold text-deep">{u.to}</span>
+                        {u.note && <span className="mt-0.5 block text-xs text-sea-700">{u.note}</span>}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       </div>
     );
