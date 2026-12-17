@@ -8,8 +8,6 @@ import { BLANK, normAnswer, type DescQ, type DragQ, type ExerciseSet, type FillQ
 import type { IdiomLite } from "@/lib/types";
 import { useApp } from "@/components/AppProvider";
 import { Bubbles, Starfish } from "@/components/Decor";
-import { RealFish } from "@/components/ocean/SeaLife";
-import FisherAvatar from "@/components/ocean/FisherAvatar";
 import SearchBox from "@/components/dict/SearchBox";
 import ExerciseExplanation from "@/components/ExerciseExplanation";
 
@@ -107,7 +105,7 @@ function DescItem({ q, n, state, onState }: { q: DescQ; n: number; state: { valu
           placeholder={t("ex.descPh")}
           maxLength={12}
           aria-label={t("ex.descPh")}
-          className="font-han min-w-0 flex-1 rounded-sm border-2 border-dashed border-coral bg-white px-4 py-2.5 text-xl font-bold tracking-widest text-sea-900 outline-none focus:border-primary focus:shadow-[3px_3px_0_#1E90FF] disabled:border-solid disabled:border-black sm:max-w-xs"
+          className="font-han min-w-0 flex-1 rounded-sm border-2 border-dashed border-coral bg-white px-4 py-2.5 text-xl font-bold tracking-[0.06em] text-sea-900 outline-none focus:border-primary focus:shadow-[3px_3px_0_#1E90FF] disabled:border-solid disabled:border-black sm:max-w-xs"
         />
         <button disabled={!!done || !value.trim()} className="nb-press shadow-[3px_3px_0_#000] rounded-sm bg-sea-700 px-5 py-2 text-sm font-bold text-white disabled:opacity-40 border-2 border-black">{t("ex.check")}</button>
         {wrongNow && (
@@ -297,7 +295,9 @@ function ExercisesInner() {
 
   useEffect(() => {
     if (source !== "flash") return;
-    api<{ items: Picked[] }>("/api/saved")
+    // ?deck=<id>: chỉ lấy thẻ của bộ đang xem ở trang Thẻ ôn tập
+    const deck = params.get("deck");
+    api<{ items: Picked[] }>(deck ? `/api/decks?id=${encodeURIComponent(deck)}` : "/api/saved")
       .then((r) => {
         const items = r.items.map((i) => ({ id: String(i.id), hanzi: i.hanzi, pinyin: i.pinyin }));
         setFlash(items);
@@ -384,11 +384,13 @@ function ExercisesInner() {
           <button
             key={s}
             onClick={() => { if (source === s) return; setSource(s); setSelected([]); setFlash(null); }}
-            className={`nb-press relative overflow-hidden rounded-sm p-5 text-left transition ${source === s ? "bg-sea-600 text-ink shadow-xl border-3 border-black" : "water-card text-sea-800"}`}
+            className={`nb-press relative overflow-hidden rounded-sm p-5 text-left transition ${source === s ? "border-3 border-black bg-primary text-ink shadow-[6px_6px_0_#000]" : "water-card text-ink"}`}
           >
             <Bubbles count={5} className="opacity-60" />
             <div className="relative flex items-center gap-3">
-              {s === "flash" ? <RealFish className="h-10 w-20" body={["#93C5FD", "#1D4ED8"]} /> : <span className="h-12 w-12 overflow-hidden rounded-sm"><FisherAvatar className="h-full w-full" /></span>}
+              <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-sm border-3 border-black text-2xl text-ink shadow-[3px_3px_0_#000] ${s === "flash" ? "bg-buoy" : "bg-coral"}`}>
+                <Icon n={s === "flash" ? "cards" : "pointer"} />
+              </span>
               <p className="text-lg font-black leading-snug">{s === "flash" ? t("ex.fromFlash") : t("ex.fromPick")}</p>
             </div>
           </button>
@@ -444,7 +446,7 @@ function ExercisesInner() {
             <button
               onClick={generate}
               disabled={busy || !selected.length}
-              className="nb-press ml-auto flex items-center gap-2 rounded-sm bg-sea-600 px-7 py-3.5 font-black text-ink shadow-lg disabled:opacity-50 border-2 border-black"
+              className="nb-press ml-auto flex items-center gap-2 rounded-sm bg-sea-600 px-7 py-3.5 font-bold text-ink shadow-lg disabled:opacity-50 border-2 border-black"
             >
               {busy ? (
                 <>
@@ -463,7 +465,7 @@ function ExercisesInner() {
           {/* Thanh tiến độ & điểm */}
           <div className="glass sticky top-[4.6rem] z-20 rounded-sm p-4">
             <div className="flex flex-wrap items-center gap-3">
-              <p className="font-black text-sea-800">
+              <p className="font-bold text-sea-800">
                 <Icon n="trophy" /> {t("ex.score")}: <span className="text-[#C2410C]">{correct}</span>/{total}
               </p>
               {set.source !== "ai" && <span className="rounded-sm bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 border-2 border-black">{set.source === "local" ? t("ex.srcLocal") : t("ex.srcMixed")}</span>}
@@ -537,7 +539,7 @@ function ExercisesInner() {
 
           {descList.length > 0 && (
             <section>
-              <h2 className="on-sea mb-3 text-xl font-black">⌨️ {t("ex.desc")}</h2>
+              <h2 className="on-sea mb-3 text-xl font-black"><Icon n="script" /> {t("ex.desc")}</h2>
               <div className="space-y-3">
                 {descList.map((q, k) => (
                   <DescItem

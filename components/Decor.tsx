@@ -1,18 +1,18 @@
 /* Bộ minh họa trang trí — vẽ lại bằng pixel art viền đen (giữ nguyên tên & tham số các hàm cũ). */
 import { Sprite } from "./pixel/Pixel";
 
-/** Bong bóng pixel nổi lên */
+/** Bong bóng pixel nổi lên — chỉ chạy trong dải hẹp sát mép phải của khối, không đè lên vùng chữ */
 export function Bubbles({ count = 14, className = "" }: { count?: number; className?: string }) {
-  const items = Array.from({ length: count }, (_, i) => ({
-    left: `${(i * 97) % 100}%`,
-    size: 10 + ((i * 13) % 4) * 4,
-    duration: 9 + ((i * 7) % 9),
-    delay: ((i * 37) % 100) / 10 % 8,
+  const n = Math.min(count, 4);
+  const items = Array.from({ length: n }, (_, i) => ({
+    size: 8 + (i % 2) * 4,
+    duration: 7 + ((i * 5) % 6),
+    delay: (i * 1.7) % 6,
   }));
   return (
-    <div aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}>
+    <div aria-hidden className={`pointer-events-none absolute inset-y-0 right-1 z-0 w-3 overflow-hidden ${className}`}>
       {items.map((b, i) => (
-        <span key={i} className="animate-bubble absolute -bottom-6" style={{ left: b.left, width: b.size, height: b.size, animationDuration: `${b.duration}s`, animationDelay: `${b.delay}s` }}>
+        <span key={i} className="animate-bubble absolute -bottom-4 left-0" style={{ width: b.size, height: b.size, animationDuration: `${b.duration}s`, animationDelay: `${b.delay}s` }}>
           <Sprite name="bubble" className="h-full w-full" />
         </span>
       ))}
@@ -57,7 +57,7 @@ export function Logo({ className = "" }: { className?: string }) {
     <div className={`flex items-center gap-2 ${className}`}>
       <Sprite name="iSail" className="h-10 w-10" />
       <div>
-        <div className="font-han text-xl font-black tracking-widest text-white [text-shadow:2px_2px_0_#000]">成语之洋</div>
+        <div className="font-han text-xl font-bold tracking-[0.06em] text-white">成语之洋</div>
         <div className="text-[10px] font-black uppercase tracking-[0.25em] text-secondary">Chengyu Ocean</div>
       </div>
     </div>

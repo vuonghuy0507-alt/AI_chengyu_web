@@ -13,6 +13,7 @@ import FisherLoading from "@/components/polish/FisherLoading";
 import CryingFisher from "@/components/polish/CryingFisher";
 
 import { Icon, Sprite } from "@/components/pixel/Pixel";
+import SaveToDeck from "@/components/SaveToDeck";
 type Mode = "expr" | "essay";
 const minWait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -29,7 +30,7 @@ function CoralCard({ title, desc, onClick, tone }: { title: string; desc: string
       {/* san hô pixel trang trí */}
       <Sprite name={tone === "sea" ? "coralPurple" : "coralOrange"} className="absolute -bottom-1 -right-1 h-28 w-24" />
       <div className="relative">
-        <p className="font-display text-3xl font-black sm:text-4xl">{title}</p>
+        <p className="font-display text-3xl font-bold sm:text-4xl">{title}</p>
         <p className="mx-auto mt-3 max-w-xs text-sm font-semibold text-ink/85">{desc}</p>
         <span className="mt-5 inline-grid h-11 min-w-16 place-items-center rounded-sm border-3 border-black bg-white px-5 text-ink shadow-[3px_3px_0_#000] group-hover:bg-coral">
           <Icon n="arrowLeft" className="h-5 w-5 rotate-180" />
@@ -45,18 +46,10 @@ function ExprCard({ it }: { it: ExprItem }) {
   const { toast } = useApp();
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [picker, setPicker] = useState(false);
   const save = async () => {
-    if (saved || busy) return;
-    setBusy(true);
-    try {
-      await api("/api/save", { json: { idiomId: it.id, save: true } });
-      setSaved(true);
-      toast(t("toast.saved"));
-    } catch {
-      toast(t("toast.error"), "error");
-    } finally {
-      setBusy(false);
-    }
+    if (busy) return;
+    setPicker(true); // chọn bộ thẻ để lưu
   };
   const hsk = hskLabel(it.hsk_level);
   return (
@@ -64,7 +57,7 @@ function ExprCard({ it }: { it: ExprItem }) {
       <Bubbles count={4} className="opacity-50" />
       <div className="relative flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-han text-5xl font-black tracking-[0.15em] text-[#C2410C]">{it.hanzi}</h3>
+          <h3 className="font-han text-5xl font-bold tracking-[0.06em] text-[#C2410C]">{it.hanzi}</h3>
           <p className="mt-1 text-lg font-semibold text-sea-700">{it.pinyin}</p>
           <div className="mt-1 flex flex-wrap gap-2 text-xs">
             {it.hanviet && lang !== "zh" && <span className="rounded-sm bg-amber-100 px-2.5 py-0.5 font-semibold capitalize text-amber-800 border-2 border-black">{t("c.hanviet")}: {it.hanviet}</span>}
@@ -76,7 +69,7 @@ function ExprCard({ it }: { it: ExprItem }) {
       {lang !== "zh" && <p className="relative mt-3 text-sea-900">{it.meaning_vn || "—"}</p>}
       {it.cn_explain && (
         <p className="relative mt-2 rounded-sm bg-white p-3 text-sm text-sea-900 border-3 border-black">
-          <span className="mb-0.5 block text-[11px] font-bold uppercase tracking-wider text-deep">{t("p.cnExplain")}</span>
+          <span className="mb-0.5 block text-[11px] font-bold uppercase tracking-[0.06em] text-deep">{t("p.cnExplain")}</span>
           <span className="font-han">{it.cn_explain}</span>
         </p>
       )}
@@ -97,6 +90,7 @@ function ExprCard({ it }: { it: ExprItem }) {
       >
         {saved ? <><Icon n="check" /> {t("d.saved")}</> : <><Icon n="shell" /> {t("d.save")}</>}
       </button>
+      {picker && <SaveToDeck idiomId={String(it.id)} hanzi={it.hanzi} onClose={() => setPicker(false)} onSavedChange={setSaved} />}
     </article>
   );
 }
@@ -190,7 +184,7 @@ function SpanMark({ span, choice, onChoose }: { span: EssaySpan; choice: number;
               className={`block w-full rounded-sm px-3 py-2 text-left transition ${choice === k ? "bg-emerald-100" : "hover:bg-sea-100"}`}
             >
               <span className="flex items-center gap-2">
-                <span className="font-han text-lg font-black text-[#C2410C]">{s.hanzi}</span>
+                <span className="font-han text-lg font-bold text-[#C2410C]">{s.hanzi}</span>
                 <span className="text-xs font-semibold text-deep">{s.pinyin}</span>
                 {choice === k && <span className="ml-auto text-emerald-700"><Icon n="check" /></span>}
               </span>
@@ -272,7 +266,7 @@ function EssayView() {
         </div>
 
         <section className="water-card rounded-sm p-6">
-          <h3 className="mb-3 font-black text-sea-800"><Icon n="script" /> {t("p.original")}</h3>
+          <h3 className="mb-3 font-bold text-sea-800"><Icon n="script" /> {t("p.original")}</h3>
           {result.spans.length === 0 && <p className="mb-3 text-sm text-sea-700">{t("p.noSpan")}</p>}
           <div className="font-han whitespace-pre-wrap rounded-sm bg-ivory p-5 text-lg leading-[2.4] text-sea-900 border-3 border-black">
             {pieces.map((p, k) =>
@@ -287,7 +281,7 @@ function EssayView() {
 
         <section className="relative overflow-hidden rounded-sm bg-emerald-50 p-6 shadow-lg border-2 border-black">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h3 className="font-black text-emerald-800"><Icon n="sparkles" /> {t("p.improved")}</h3>
+            <h3 className="font-bold text-emerald-800"><Icon n="sparkles" /> {t("p.improved")}</h3>
             <button onClick={async () => { if (await copyText(improvedText)) toast(t("toast.copied")); }} className="nb-press ml-auto rounded-sm bg-white px-4 py-1.5 text-sm font-semibold text-sea-700 shadow border-2 border-black">
               <Icon n="copy" /> {t("f.copy")}
             </button>
@@ -311,7 +305,7 @@ function EssayView() {
 
   return (
     <section className="water-card rounded-sm p-6">
-      <h3 className="mb-3 text-xl font-black text-sea-800"><Icon n="notes" /> {t("p.essayTitle")}</h3>
+      <h3 className="mb-3 text-xl font-bold text-sea-800"><Icon n="notes" /> {t("p.essayTitle")}</h3>
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -350,10 +344,10 @@ function PolishInner() {
 
   return (
     <div>
-      <section className="relative pb-6 pt-10 text-center text-white">
-        <div className="relative mx-auto max-w-3xl px-4">
-          <h1 className={`font-black drop-shadow-md ${lang === "zh" ? "font-han text-5xl tracking-[0.2em] sm:text-6xl" : "font-display text-4xl sm:text-5xl"}`}>{t("p.title")}</h1>
-          <p className="mx-auto mt-2 max-w-xl font-medium text-[#F8FAFC]/90 drop-shadow">{t("p.sub")}</p>
+      <section className="relative px-4 pb-6 pt-10 text-center">
+        <div className="content-plate mx-auto max-w-3xl sm:px-8">
+          <h1 className={`leading-tight text-ink ${lang === "zh" ? "font-han text-4xl font-bold tracking-[0.06em] sm:text-5xl" : "font-display text-4xl font-black sm:text-5xl"}`}>{t("p.title")}</h1>
+          <p className="mx-auto mt-2 max-w-xl text-base font-medium leading-relaxed text-ink/85">{t("p.sub")}</p>
         </div>
       </section>
 
@@ -369,7 +363,7 @@ function PolishInner() {
               <button onClick={() => go(null)} className="nb-press rounded-sm bg-white px-4 py-2 text-sm font-semibold text-sea-700 shadow border-2 border-black">
                 {t("p.back")}
               </button>
-              <h2 className="on-sea flex items-center gap-2 text-2xl font-black">
+              <h2 className="on-sea inline-flex items-center gap-2 text-2xl font-black">
                 <RealFish className="h-8 w-16" />
                 {mode === "expr" ? t("p.expr") : t("p.essay")}
               </h2>

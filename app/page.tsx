@@ -67,6 +67,15 @@ export default function Home() {
   const [phase, setPhase] = useState<Phase>("boot");
   const [pose, setPose] = useState<Pose>("idle");
   const [bite, setBite] = useState(false);
+  // desktop (≥1024px): cảnh lệch phải, nội dung bên trái
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const upd = () => setWide(mq.matches);
+    upd();
+    mq.addEventListener("change", upd);
+    return () => mq.removeEventListener("change", upd);
+  }, []);
   const [daily, setDaily] = useState<DailyData | null>(null);
   const [cards, setCards] = useState<Card[] | null>(null);
   const running = useRef(false);
@@ -145,54 +154,67 @@ export default function Home() {
   const stageVisible = phase !== "learn" && phase !== "boot";
 
   return (
-    <div className="relative min-h-[calc(100vh-64px)]">
+    <div className="relative min-h-[calc(100vh-var(--nav-h))]">
       {/* ===================== CẢNH RA KHƠI ===================== */}
       {stageVisible && (
-        <div className="fixed inset-x-0 bottom-0 top-[64px] z-30 overflow-hidden">
+        <div className="fixed inset-x-0 bottom-0 top-[var(--nav-h)] z-30 overflow-hidden">
+          {/* KHỐI NỘI DUNG (tách khỏi cảnh): desktop bên trái, mobile phía trên */}
           <AnimatePresence>
             {(phase === "idle" || phase === "fishing") && (
-              <motion.header key="title" className="absolute inset-x-0 top-[5vh] z-10 px-4 text-center" initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -30 }}>
-                <h1 className="on-sea font-display text-4xl font-black sm:text-6xl">{t("fish.title")}</h1>
-                <p className="on-sea-sub mt-2 font-semibold sm:text-lg">{t("fish.sub")}</p>
-                {streak && <p className="mx-auto mt-3 w-fit rounded-sm border-2 border-black bg-buoy px-4 py-1.5 text-sm font-black text-ink shadow-[3px_3px_0_#000]"><Icon n="sail" /> {t("streak.tip").replace("{n}", String(streak.count))}</p>}
+              <motion.header
+                key="title"
+                className="content-plate absolute left-1/2 top-3 z-20 w-[min(92vw,30rem)] -translate-x-1/2 px-4 py-3 text-center lg:left-[5vw] lg:top-[10vh] lg:w-[min(36rem,40vw)] lg:translate-x-0 lg:p-7 lg:text-left"
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -30 }}
+              >
+                <h1 className="font-display text-3xl font-black leading-tight text-ink sm:text-4xl lg:text-6xl">{t("fish.title")}</h1>
+                <p className="mt-1.5 text-base font-semibold leading-snug text-ink/85 lg:mt-3 lg:text-xl">{t("fish.sub")}</p>
+                <div className="mt-2.5 flex min-h-9 flex-wrap items-center justify-center gap-2 lg:mt-4 lg:justify-start">
+                  {bite ? (
+                    <span className="rounded-sm border-3 border-black bg-coral px-4 py-1.5 text-base font-black text-ink shadow-[3px_3px_0_#000] lg:text-xl"><Icon n="rod" /> {t("fish.biting")}</span>
+                  ) : phase === "fishing" && pose === "reel" ? (
+                    <span className="rounded-sm border-2 border-black bg-white px-3 py-1.5 text-sm font-black text-ink shadow-[3px_3px_0_#000]">{t("fish.reeling")}</span>
+                  ) : (
+                    streak && <span className="rounded-sm border-2 border-black bg-buoy px-3 py-1.5 text-sm font-black text-ink shadow-[3px_3px_0_#000]"><Icon n="sail" /> {t("streak.tip").replace("{n}", String(streak.count))}</span>
+                  )}
+                </div>
+                {phase === "idle" && (
+                  <div className="mt-6 hidden flex-col items-start gap-3 lg:flex">
+                    <button onClick={startFishing} className="nb-press animate-glow rounded-sm border-4 border-black bg-buoy px-10 py-4 text-2xl font-black text-ink shadow-[4px_4px_0_#000]">
+                      <Icon n="rod" /> {t("fish.cast")}
+                    </button>
+                    <button onClick={skip} className="min-h-11 px-1 text-sm font-bold text-deep underline underline-offset-4">{t("fish.skip")}</button>
+                  </div>
+                )}
               </motion.header>
             )}
           </AnimatePresence>
 
-          {/* thuyền + ngư dân đặt đúng mép nước của nền biển (62% chiều cao màn hình) */}
+          {/* CẢNH: thuyền + ngư dân nổi đúng mép nước (62% chiều cao màn hình); desktop dời sang phải */}
           <motion.div
-            className="absolute left-1/2 w-[min(860px,118vw)]"
-            style={{ top: "calc(62vh - 64px)", x: "-50%", y: "-77%" }}
-            animate={phase === "sailing" ? { x: "70%", opacity: 0 } : { x: "-50%", opacity: 1 }}
+            className="absolute left-1/2 w-[min(860px,118vw)] lg:left-[44vw] lg:w-[min(860px,56vw)]"
+            style={{ top: "calc(62vh - var(--nav-h))", x: wide ? "0%" : "-50%", y: "-77%" }}
+            animate={phase === "sailing" ? { x: "70%", opacity: 0 } : { x: wide ? "0%" : "-50%", opacity: 1 }}
             transition={{ duration: phase === "sailing" ? 0.9 : 0.4, ease: "easeIn" }}
           >
             <FishingStage pose={pose} showHooked={pose === "reel"} />
           </motion.div>
 
-          <AnimatePresence>
-            {bite && (
-              <motion.p key="bite" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1, transition: { duration: 0.16, ease: (p: number) => Math.floor(p * 4) / 4 } }} exit={{ opacity: 0 }} className="absolute left-1/2 top-[30vh] z-20 -translate-x-1/2 rounded-sm border-3 border-black bg-coral px-6 py-2 text-xl font-black text-ink shadow-[4px_4px_0_#000]">
-                <Icon n="rod" /> {t("fish.biting")}
-              </motion.p>
-            )}
-          </AnimatePresence>
-          {phase === "fishing" && pose === "reel" && (
-            <p className="absolute left-1/2 top-[38vh] z-20 -translate-x-1/2 whitespace-nowrap rounded-sm border-2 border-black bg-white px-4 py-1 text-sm font-black text-ink shadow-[3px_3px_0_#000]">{t("fish.reeling")}</p>
-          )}
-
+          {/* mobile: nút thả cần đặt dưới mặt nước, không đè lên thuyền */}
           {phase === "idle" && (
-            <div className="absolute inset-x-0 bottom-[8vh] z-20 flex flex-col items-center gap-3">
-              <button onClick={startFishing} className="nb-press animate-glow rounded-sm border-4 border-black bg-buoy px-10 py-4 text-xl font-black text-ink shadow-[4px_4px_0_#000] sm:text-2xl">
+            <div className="absolute inset-x-0 bottom-[6vh] z-20 flex flex-col items-center gap-2 lg:hidden">
+              <button onClick={startFishing} className="nb-press animate-glow rounded-sm border-4 border-black bg-buoy px-9 py-3.5 text-xl font-black text-ink shadow-[4px_4px_0_#000]">
                 <Icon n="rod" /> {t("fish.cast")}
               </button>
-              <button onClick={skip} className="on-sea-sub min-h-11 px-3 text-sm font-bold underline underline-offset-4">{t("fish.skip")}</button>
+              <button onClick={skip} className="min-h-11 rounded-sm border-2 border-black bg-white px-3 text-sm font-bold text-ink underline underline-offset-4 shadow-[3px_3px_0_#000]">{t("fish.skip")}</button>
             </div>
           )}
 
           {/* cá được kéo lên, xoay ngang, chữ nổi bật */}
           <AnimatePresence>
             {phase === "caught" && daily && (
-              <motion.div key="caught" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-ink/30 p-4" exit={{ opacity: 0 }}>
+              <motion.div key="caught" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-ink/75 p-4" exit={{ opacity: 0 }}>
                 <FishCard data={daily} />
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   <button onClick={accept} className="nb-press rounded-sm border-3 border-black bg-coral px-7 py-3 font-black text-ink shadow-[4px_4px_0_#000]"><Icon n="sparkles" /> {t("fish.accept")}</button>
@@ -218,9 +240,9 @@ export default function Home() {
       {/* ===================== KHU HỌC ===================== */}
       {phase === "learn" && (
         <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: (p: number) => Math.floor(p * 5) / 5 }} className="mx-auto max-w-6xl space-y-8 px-4 pb-28 pt-10">
-          <section className="text-center">
-            <h1 className="on-sea font-display text-4xl font-black sm:text-5xl">{t("home.hero")}</h1>
-            <p className="on-sea-sub mx-auto mt-2 max-w-xl font-semibold">{t("home.heroSub")}</p>
+          <section className="content-plate !z-30 bg-sand text-center sm:p-7">
+            <h1 className="font-display text-3xl font-black leading-tight text-ink sm:text-5xl">{t("home.hero")}</h1>
+            <p className="mx-auto mt-2 max-w-xl text-base font-medium leading-relaxed text-ink/85">{t("home.heroSub")}</p>
             {streak && <p className="mx-auto mt-3 w-fit rounded-sm border-2 border-black bg-buoy px-4 py-1.5 text-sm font-black text-ink shadow-[3px_3px_0_#000]"><Icon n="sail" /> {t("streak.tip").replace("{n}", String(streak.count))}</p>}
             <div className="mx-auto mt-6 max-w-2xl text-left">
               <SearchBox
@@ -248,7 +270,7 @@ export default function Home() {
 
           <section>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="on-sea text-xl font-black"><Icon n="shell" /> {t("home.random")}</h2>
+              <h2 className="title-plate text-xl font-black"><Icon n="shell" /> {t("home.random")}</h2>
               <button onClick={loadCards} className="nb-press min-h-9 rounded-sm border-2 border-black bg-white px-3 py-1.5 text-xs font-black text-ink shadow-[3px_3px_0_#000]"><Icon n="reload" /> {t("home.more")}</button>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -257,8 +279,8 @@ export default function Home() {
                 : cards.map((c, ci) => (
                     <button key={c.id} onClick={() => navigate(`/dictionary?id=${encodeURIComponent(c.id)}`)} className={`water-card nb-press group rounded-sm p-5 text-left ${CARD_TONES[ci % CARD_TONES.length]}`}>
                       <div className="flex items-start justify-between gap-2">
-                        <p className="font-han text-3xl font-black tracking-widest text-ink group-hover:text-deep">{c.hanzi}</p>
-                        {hskLabel(c.hsk_level) && <span className="rounded-sm border-2 border-black bg-white px-2 py-0.5 text-[11px] font-black text-ink">{hskLabel(c.hsk_level)}</span>}
+                        <p className="font-han text-3xl font-bold tracking-[0.06em] text-ink group-hover:text-deep">{c.hanzi}</p>
+                        {hskLabel(c.hsk_level) && <span className="rounded-sm border-2 border-black bg-white px-2 py-0.5 text-[11px] font-bold text-ink">{hskLabel(c.hsk_level)}</span>}
                       </div>
                       <p className="mt-1 font-bold text-deep">{c.pinyin}</p>
                       <p className={`mt-2 line-clamp-2 text-sm text-ink/85 ${zh ? "font-han" : ""}`}>{zh ? c.meaning_cn || c.meaning_vn : c.meaning_vn || c.meaning_cn}</p>

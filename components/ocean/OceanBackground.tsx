@@ -14,17 +14,18 @@ import type { SpriteName } from "../pixel/sprites";
    Không dùng gradient: các dải màu phẳng nối với nhau bằng dải "dither" caro.
    ========================================================================== */
 
+/* Ít dải màu, chênh lệch nhỏ -> nền dịu, ít hoa văn sau vùng chữ */
 const SKY_BANDS: Record<SkyPhase, string[]> = {
-  dawn: ["#7FC1FF", "#B9C8F5", "#FFC9A8", "#FFE38A"],
-  day: ["#4FB4FF", "#7EC8FF", "#A6DAFF", "#CDEBFF"],
-  dusk: ["#4B4FC4", "#8A5FBF", "#D9739B", "#FF9E5E"],
-  night: ["#0D1B2A", "#12233F", "#182E55", "#1F3A6B"],
+  dawn: ["#9CCBFF", "#FFD3B5", "#FFE6A8"],
+  day: ["#6EC0FF", "#8FCEFF", "#B3DEFF"],
+  dusk: ["#6A63C9", "#C77BA6", "#FFAE7A"],
+  night: ["#102038", "#16294A", "#1C345E"],
 };
 const SEA_BANDS: Record<SkyPhase, string[]> = {
-  dawn: ["#5CC8FF", "#38B6FF", "#1E90FF", "#1A7BE0", "#156AC4", "#1257A6", "#0B3D91"],
-  day: ["#5CC8FF", "#38B6FF", "#1E90FF", "#1A7BE0", "#156AC4", "#1257A6", "#0B3D91"],
-  dusk: ["#3FA6E8", "#2B8FDA", "#1E78C8", "#1866B0", "#145696", "#10467E", "#0B3466"],
-  night: ["#1B4F8F", "#17447D", "#13396B", "#102F5A", "#0D264B", "#0B1E3D", "#081630"],
+  dawn: ["#4DB8F5", "#2E9CEB", "#1F84D6", "#1A6EBC"],
+  day: ["#4DB8F5", "#2E9CEB", "#1F84D6", "#1A6EBC"],
+  dusk: ["#3A9AD8", "#2A84C6", "#1F6FB0", "#195C98"],
+  night: ["#1A4A85", "#163F73", "#123562", "#0E2B52"],
 };
 
 const dither = (a: string, b: string) =>
@@ -63,21 +64,18 @@ function Frames({ a, b, k = 1, speed = 0.5 }: { a: SpriteName; b: SpriteName; k?
 
 type Swimmer = { name: SpriteName; top: number; dur: number; delay: number; dir: "l" | "r"; k?: number };
 // vị trí top tính theo % chiều cao vùng nước
+// Mật độ thấp: chu kỳ dài + lệch pha -> mỗi lúc chỉ ~3–4 con trên màn hình
 const SWIMMERS: Swimmer[] = [
-  { name: "dolphin", top: 8, dur: 38, delay: -6, dir: "l", k: 1.1 },
-  { name: "manta", top: 22, dur: 58, delay: -30, dir: "r" },
-  { name: "fishBlue", top: 30, dur: 26, delay: -4, dir: "l" },
-  { name: "clownfish", top: 44, dur: 30, delay: -18, dir: "r" },
-  { name: "tang", top: 36, dur: 34, delay: -11, dir: "l" },
-  { name: "fishYellow", top: 52, dur: 24, delay: -20, dir: "r" },
-  { name: "turtle", top: 58, dur: 70, delay: -45, dir: "l" },
-  { name: "fishPink", top: 18, dur: 28, delay: -9, dir: "r" },
-  { name: "fishGreen", top: 64, dur: 32, delay: -2, dir: "l" },
-  { name: "clownfish", top: 70, dur: 27, delay: -14, dir: "l" },
+  { name: "dolphin", top: 6, dur: 64, delay: -8, dir: "l", k: 1.1 },
+  { name: "manta", top: 30, dur: 90, delay: -60, dir: "r" },
+  { name: "tang", top: 18, dur: 56, delay: -30, dir: "r" },
+  { name: "clownfish", top: 46, dur: 52, delay: -12, dir: "l" },
+  { name: "fishPink", top: 56, dur: 60, delay: -44, dir: "r" },
+  { name: "turtle", top: 66, dur: 110, delay: -20, dir: "l" },
 ];
-// đàn cá nhỏ (cá vàng) bơi theo nhóm
-const SCHOOL = [
-  [0, 0], [3, -2], [6, 1], [2, 3], [8, -1], [5, 4], [10, 2],
+// một đàn cá nhỏ nhiều màu bơi chung (tính là 1 nhóm)
+const SCHOOL: [number, number, SpriteName][] = [
+  [0, 0, "fishYellow"], [4, -2, "fishBlue"], [8, 1, "fishGreen"], [3, 3, "fishYellow"], [10, -1, "fishBlue"],
 ];
 
 export default function OceanBackground() {
@@ -121,11 +119,10 @@ export default function OceanBackground() {
           </span>
         )}
       </div>
-      {/* mây trôi */}
+      {/* mây trôi — nằm ở hai rìa */}
       {[
-        { top: home ? 6 : 0.5, left: 6, k: 1.2, d: 46 },
-        { top: home ? 16 : 3, left: 42, k: 0.9, d: 60 },
-        { top: home ? 28 : 6, left: 70, k: 1, d: 52 },
+        { top: home ? 4 : 0.5, left: 1, k: 1, d: 46 },
+        { top: home ? 22 : 4, left: 82, k: 0.9, d: 60 },
       ].map((c, i) => (
         <div key={i} className="absolute" style={{ top: `${c.top}%`, left: `${c.left}%`, animation: `cloud-drift ${c.d}s steps(60) ${-i * 9}s infinite alternate`, opacity: night ? 0.35 : 1 }}>
           <Px name="cloud" k={c.k} />
@@ -133,10 +130,7 @@ export default function OceanBackground() {
       ))}
       {/* hải âu */}
       {!night &&
-        [
-          { top: home ? 14 : 2, d: 34, delay: -5 },
-          { top: home ? 22 : 5, d: 42, delay: -22 },
-        ].map((g, i) => (
+        [{ top: home ? 14 : 2, d: 40, delay: -5 }].map((g, i) => (
           <div key={i} className="absolute left-0" style={{ top: `${g.top}%`, animation: `swim-r ${g.d}s linear ${g.delay}s infinite` }}>
             <Frames a="gull" b="gull2" speed={0.6} />
           </div>
@@ -154,7 +148,7 @@ export default function OceanBackground() {
       {/* ---------- BIỂN ---------- */}
       <Bands colors={SEA_BANDS[phase]} top={water} bottom="0" />
       {/* tia nắng */}
-      {[8, 24, 43, 61, 79].map((l, i) => (
+      {[6, 46, 84].map((l, i) => (
         <span
           key={i}
           className="absolute bg-white"
@@ -164,7 +158,7 @@ export default function OceanBackground() {
             bottom: "10%",
             width: "7%",
             clipPath: "polygon(30% 0, 70% 0, 100% 100%, 0 100%)",
-            opacity: 0.12,
+            opacity: 0.07,
             animation: `rays ${3 + i * 0.6}s steps(3) ${-i}s infinite`,
           }}
         />
@@ -178,41 +172,35 @@ export default function OceanBackground() {
         </div>
       ))}
       {/* đàn cá nhỏ */}
-      <div className="absolute left-0" style={{ top: inWater(40), animation: "swim-r 36s linear -12s infinite" }}>
+      <div className="absolute left-0" style={{ top: inWater(38), animation: "swim-r 70s linear -40s infinite" }}>
         <div className="relative h-24 w-40">
-          {SCHOOL.map(([x, y], i) => (
+          {SCHOOL.map(([x, y, n], i) => (
             <span key={i} className="animate-bob absolute" style={{ left: `calc(var(--px) * ${x * 3})`, top: `calc(var(--px) * ${y * 3 + 12})`, animationDelay: `${-i * 0.3}s` }}>
-              <Px name="fishYellow" k={0.55} />
+              <Px name={n} k={0.55} />
             </span>
           ))}
         </div>
       </div>
       {/* sứa nhấp nhô */}
-      {[
-        { r: 6, t: 12, k: 1 },
-        { r: 13, t: 24, k: 0.7 },
-        { r: 3, t: 34, k: 0.8 },
-      ].map((j, i) => (
+      {[{ r: 1, t: 16, k: 0.9 }].map((j, i) => (
         <div key={i} className="absolute" style={{ right: `${j.r}%`, top: inWater(j.t), animation: `float-soft ${2.4 + i * 0.5}s steps(4) ${-i}s infinite` }}>
           <Px name="jelly" k={j.k} />
         </div>
       ))}
       {/* cá ngựa + cá nóc */}
-      <div className="absolute left-[4%]" style={{ top: inWater(34), animation: "float-soft 2.6s steps(4) infinite" }}>
-        <Px name="seahorse" />
+      {/* cá ngựa + cá nóc ở sát rìa trái */}
+      <div className="absolute left-[0.5%]" style={{ top: inWater(40), animation: "float-soft 2.6s steps(4) infinite" }}>
+        <Px name="seahorse" k={0.8} />
       </div>
-      <div className="absolute left-[10%]" style={{ top: inWater(48), animation: "float-soft 3s steps(4) -1s infinite" }}>
-        <Px name="seahorse" k={0.8} flip />
-      </div>
-      <div className="absolute left-[18%]" style={{ top: inWater(18), animation: "float-soft 3.4s steps(4) -2s infinite" }}>
-        <Px name="puffer" />
+      <div className="absolute left-[0.5%]" style={{ top: inWater(12), animation: "float-soft 3.4s steps(4) -2s infinite" }}>
+        <Px name="puffer" k={0.8} />
       </div>
       {/* bong bóng */}
-      {Array.from({ length: 16 }, (_, i) => (
+      {Array.from({ length: 6 }, (_, i) => (
         <span
           key={i}
           className="animate-bubble absolute bottom-0"
-          style={{ left: `${(i * 61 + 7) % 100}%`, animationDuration: `${8 + ((i * 7) % 8)}s`, animationDelay: `${-((i * 13) % 12)}s` }}
+          style={{ left: `${i % 2 ? 96 + (i % 3) : 1 + (i % 3)}%`, animationDuration: `${9 + ((i * 7) % 8)}s`, animationDelay: `${-((i * 13) % 12)}s` }}
         >
           <Px name="bubble" k={0.6 + (i % 3) * 0.3} />
         </span>
@@ -234,12 +222,6 @@ export default function OceanBackground() {
           </span>
           <Px name="coralPurple" k={0.8} />
         </span>
-        <span className="hidden items-end gap-1 sm:flex">
-          <Px name="rock" />
-          <span className="animate-sway"><Frames a="weed2" b="weed" speed={1.4} /></span>
-          <Px name="starfish" k={0.8} />
-          <Px name="coralOrange" />
-        </span>
         <span className="flex items-end gap-1">
           <Px name="coralOrange" k={0.8} />
           <span className="animate-sway"><Frames a="weed" b="weed2" speed={1.1} /></span>
@@ -252,8 +234,8 @@ export default function OceanBackground() {
       <div className="absolute bottom-[calc(var(--px)*5)] right-[22%]" style={{ ["--walk" as string]: "-140px", animation: "walk-x 7s steps(14) infinite" }}>
         <Frames a="crab" b="crab2" speed={0.4} />
       </div>
-      <div className="absolute bottom-[calc(var(--px)*4)] left-[32%]">
-        <Px name="starfish" k={0.7} />
+      <div className="absolute bottom-[calc(var(--px)*4)] left-[36%]">
+        <Px name="starfish" k={0.6} />
       </div>
 
       {/* ---------- MẶT NƯỚC: viền sóng pixel chạy ---------- */}

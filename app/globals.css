@@ -98,12 +98,12 @@
   --inset-shadow-2xs: none;
   --inset-shadow-xs: none;
   --inset-shadow-sm: none;
-  --drop-shadow-xs: 2px 2px 0 #000;
-  --drop-shadow-sm: 2px 2px 0 #000;
-  --drop-shadow-md: 3px 3px 0 #000;
-  --drop-shadow-lg: 3px 3px 0 #000;
-  --drop-shadow-xl: 4px 4px 0 #000;
-  --drop-shadow-2xl: 4px 4px 0 #000;
+  --drop-shadow-xs: 0 0 0 transparent;
+  --drop-shadow-sm: 0 0 0 transparent;
+  --drop-shadow-md: 0 0 0 transparent;
+  --drop-shadow-lg: 0 0 0 transparent;
+  --drop-shadow-xl: 0 0 0 transparent;
+  --drop-shadow-2xl: 0 0 0 transparent;
 
   /* Bỏ toàn bộ blur (blur-* và backdrop-blur-* về 0) */
   --blur-xs: 0px;
@@ -123,6 +123,15 @@
   --animate-bounce: bounce 0.6s steps(4) infinite;
 }
 
+:root {
+  /* Lớp nội dung (content-first) */
+  --surface-solid: #FFF8E7;
+  --surface-card: #FFFFFF;
+  --ink: #0D1B2A;
+  --border: #000000;
+  --shadow-hard: 6px 6px 0 #000;
+  --nav-h: 72px;
+}
 html {
   scroll-behavior: smooth;
 }
@@ -131,11 +140,17 @@ body {
   background: #1E90FF;
   color: #0D1B2A;
   font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
 }
 .font-han {
   font-family: var(--font-han);
+  /* chữ Hán: không bóng, không viền, không chồng nét */
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  line-height: 1.25;
 }
 img.pixelated,
 .pixelated {
@@ -153,6 +168,8 @@ img.pixelated,
 .glass,
 .water-card,
 .nb-card {
+  position: relative;
+  z-index: 10;
   background: #FFFFFF;
   border: 3px solid #000;
   box-shadow: 6px 6px 0 #000;
@@ -172,14 +189,41 @@ img.pixelated,
 .ocean-gradient {
   background: #1E90FF;
 }
-/* Tiêu đề đặt thẳng trên nền biển: chữ trắng viền đen kiểu pixel */
+/* ContentPlate: mọi vùng chứa chữ nằm trên nền đặc 100%, viền đen 3px, bóng cứng, nổi trên nền trang trí */
+.content-plate {
+  position: relative;
+  z-index: 10;
+  background: var(--surface-solid);
+  color: var(--ink);
+  border: 3px solid var(--border);
+  box-shadow: var(--shadow-hard);
+  border-radius: 4px;
+  padding: 16px;
+}
+/* TitlePlate: tiêu đề đặt trên nền biển -> bọc tấm nền kem đặc */
+.title-plate,
 .on-sea {
-  color: #FFFFFF;
-  text-shadow: 3px 3px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+  position: relative;
+  z-index: 10;
+  display: inline-block;
+  background: var(--surface-solid);
+  color: var(--ink);
+  border: 3px solid var(--border);
+  box-shadow: 4px 4px 0 #000;
+  border-radius: 4px;
+  padding: 6px 14px;
+  text-shadow: none;
 }
 .on-sea-sub {
-  color: #FFFFFF;
-  text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+  position: relative;
+  z-index: 10;
+  display: inline-block;
+  background: #FFFFFF;
+  color: var(--ink);
+  border: 2px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 10px;
+  text-shadow: none;
 }
 
 }

@@ -23,7 +23,7 @@ function ResultGrid({ q, onOpen }: { q: string; onOpen: (i: IdiomLite) => void }
 
   return (
     <section>
-      <h2 className="on-sea mb-4 flex items-center gap-2 text-lg font-black">
+      <h2 className="on-sea mb-4 inline-flex items-center gap-2 text-lg font-black">
         <Starfish className="h-7 w-7" /> {q ? `${t("dict.results")}: “${q}”` : t("dict.popular")}
       </h2>
       {!items ? (
@@ -39,8 +39,8 @@ function ResultGrid({ q, onOpen }: { q: string; onOpen: (i: IdiomLite) => void }
             return (
               <button key={it.id} onClick={() => onOpen(it)} className={`water-card nb-press group relative overflow-hidden rounded-sm p-5 text-left ${["bg-white", "bg-[#FFF0C2]", "bg-[#DCEEFF]", "bg-[#FFD3E2]"][ii % 4]}`}>
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-han text-3xl font-black tracking-widest text-sea-900 group-hover:text-[#C2410C]">{it.hanzi}</p>
-                  {hsk && <span className="rounded-sm border-2 border-black bg-white px-2 py-0.5 text-[11px] font-black text-ink">{hsk}</span>}
+                  <p className="font-han text-3xl font-bold tracking-[0.06em] text-sea-900 group-hover:text-[#C2410C]">{it.hanzi}</p>
+                  {hsk && <span className="rounded-sm border-2 border-black bg-white px-2 py-0.5 text-[11px] font-bold text-ink">{hsk}</span>}
                 </div>
                 <p className="mt-1 font-semibold text-deep">{it.pinyin}</p>
                 <p className="mt-2 line-clamp-2 text-sm text-ink/80">{it.meaning_vn || it.meaning_cn}</p>
@@ -102,13 +102,13 @@ function AiFallback({ q }: { q: string }) {
       <div className="grid gap-3 sm:grid-cols-2">
         {st.items.map((it) => (
           <button key={it.id} onClick={() => router.push(`/dictionary?id=${encodeURIComponent(it.id)}`)} className="water-card nb-press rounded-sm p-4 text-left">
-            <p className="font-han text-2xl font-black text-sea-900">{it.hanzi}</p>
+            <p className="font-han text-2xl font-bold text-sea-900">{it.hanzi}</p>
             <p className="text-sm font-semibold text-deep">{it.pinyin}</p>
           </button>
         ))}
         {st.guesses.map((g) => (
           <button key={g.hanzi} onClick={() => create(g)} disabled={!!creating} className="water-card nb-press rounded-sm p-4 text-left disabled:opacity-60">
-            <p className="font-han text-2xl font-black text-sea-900">{g.hanzi}</p>
+            <p className="font-han text-2xl font-bold text-sea-900">{g.hanzi}</p>
             <p className="text-sm font-semibold text-deep">{g.pinyin}</p>
             <p className="mt-1 text-xs text-ink/80">{g.meaning_vn}</p>
             <p className="mt-2 text-xs font-bold text-ai">{creating === g.hanzi ? "…" : `＋ ${t("dict.addToDb")}`}</p>
