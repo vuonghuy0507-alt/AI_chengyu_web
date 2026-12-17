@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useApp } from "./AppProvider";
 
 import { Icon } from "@/components/pixel/Pixel";
+import { SURVEY } from "@/lib/survey";
 type Panel = null | "profile" | "rename" | "avatar" | "settings" | "feedback";
 
 export function Avatar({ name, url, size = 36 }: { name: string; url: string | null; size?: number }) {
@@ -74,34 +75,59 @@ export default function UserMenu() {
     setPanel(null);
   };
 
+  /** Đổi mọi ảnh trình duyệt đọc được thành ảnh vuông 512px (WEBP, dự phòng JPEG) rồi gửi lên máy chủ */
+  const toSquare = (file: File) =>
+    new Promise<Blob>((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const S = 512;
+        const c = document.createElement("canvas");
+        c.width = S;
+        c.height = S;
+        const g = c.getContext("2d")!;
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => (b && b.type === "image/webp" ? resolve(b) : c.toBlob((j) => (j ? resolve(j) : reject(new Error("encode"))), "image/jpeg", 0.88)), "image/webp", 0.88);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("decode"));
+      };
+      img.src = url;
+    });
+
   const uploadAvatar = async (file: File) => {
-    if (!sb) return;
-    if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) return toast(t("um.avatarRule"), "error");
+    if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) return toast(t("um.avatarRule"), "error");
     setBusy(true);
     try {
-      const ext = file.type.split("/")[1]?.replace("jpeg", "jpg") || "png";
-      const path = `${user.id}/avatar-${Date.now()}.${ext}`;
-      const up = await sb.storage.from("avatars").upload(path, file, { upsert: true, contentType: file.type });
-      if (up.error) throw up.error;
-      const { data } = sb.storage.from("avatars").getPublicUrl(path);
-      const { error } = await sb.auth.updateUser({ data: { avatar_url: data.publicUrl } });
-      if (error) throw error;
+      const blob = await toSquare(file);
+      const fd = new FormData();
+      fd.append("file", blob, blob.type === "image/webp" ? "avatar.webp" : "avatar.jpg");
+      const r = await fetch("/api/avatar", { method: "POST", body: fd });
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || String(r.status));
+      await sb?.auth.refreshSession();
       await refreshUser();
       toast(t("um.avatarDone"));
       setPanel(null);
     } catch (e) {
-      toast(`${t("um.avatarFail")} ${(e as Error).message}`, "error");
+      toast((e as Error).message === "decode" ? t("um.avatarRule") : t("um.avatarFail"), "error");
     } finally {
       setBusy(false);
     }
   };
 
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [stars, setStars] = useState(0);
   const sendFb = async () => {
-    if (!fb.trim()) return;
+    if (!fb.trim() && !stars && !Object.keys(answers).length) return;
     setBusy(true);
     try {
-      await api("/api/feedback", { json: { content: fb } });
+      await api("/api/survey", { json: { answers, rating: stars, comment: fb, lang } });
       setFb("");
+      setAnswers({});
+      setStars(0);
       toast(t("toast.fbSent"));
       setPanel(null);
     } catch (e) {
@@ -169,7 +195,7 @@ export default function UserMenu() {
           <div className="flex flex-col items-center gap-4">
             <Avatar name={user.name} url={user.avatar_url} size={96} />
             <p className="text-center text-sm text-sea-700">{t("um.avatarRule")}</p>
-            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && uploadAvatar(e.target.files[0])} />
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif" className="hidden" onChange={(e) => e.target.files?.[0] && uploadAvatar(e.target.files[0])} />
             <button onClick={() => fileRef.current?.click()} disabled={busy} className="nb-press shadow-[3px_3px_0_#000] rounded-sm bg-amber-500 px-6 py-3 font-black text-ink disabled:opacity-50 border-2 border-black">{busy ? "…" : t("um.choose")}</button>
           </div>
         </Modal>
@@ -209,9 +235,58 @@ export default function UserMenu() {
       )}
       {panel === "feedback" && (
         <Modal title={t("um.feedback")} onClose={() => setPanel(null)}>
-          <p className="mb-3 text-sm text-sea-700">{t("um.feedbackSub")}</p>
-          <textarea value={fb} onChange={(e) => setFb(e.target.value)} rows={5} maxLength={2000} className="w-full rounded-sm border-2 border-black p-3 text-sm outline-none focus:border-primary focus:shadow-[3px_3px_0_#1E90FF]" />
-          <button onClick={sendFb} disabled={busy || !fb.trim()} className="nb-press shadow-[3px_3px_0_#000] mt-3 w-full rounded-sm bg-amber-500 py-3 font-black text-ink disabled:opacity-50 border-2 border-black">{t("d.fbSend")}</button>
+          <p className="mb-3 text-sm text-ink/80">{t("um.feedbackSub")}</p>
+          <div className="scrollbar-thin max-h-[58vh] space-y-4 overflow-y-auto pr-1">
+            {SURVEY.map((q, qi) => (
+              <fieldset key={q.id} className="rounded-sm border-2 border-black bg-sand p-3">
+                <legend className="px-1 text-sm font-black text-ink">
+                  {qi + 1}. {lang === "zh" ? q.zh : q.vi}
+                </legend>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {q.options.map((o, oi) => {
+                    const on = answers[q.id] === oi;
+                    return (
+                      <button
+                        key={oi}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setAnswers((a) => ({ ...a, [q.id]: oi }))}
+                        className={`min-h-9 rounded-sm border-2 border-black px-2.5 py-1 text-xs font-bold text-ink ${on ? "bg-buoy shadow-[2px_2px_0_#000]" : "bg-white hover:bg-secondary"}`}
+                      >
+                        {lang === "zh" ? o.zh : o.vi}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ))}
+            <div className="rounded-sm border-2 border-black bg-sand p-3">
+              <p className="text-sm font-black text-ink">{t("um.rating")}</p>
+              <div className="mt-2 flex gap-1.5" role="radiogroup" aria-label={t("um.rating")}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    role="radio"
+                    aria-checked={stars === n}
+                    aria-label={`${n}/5`}
+                    onClick={() => setStars(n)}
+                    className={`grid h-11 w-11 place-items-center rounded-sm border-2 border-black text-2xl ${n <= stars ? "bg-buoy text-ink shadow-[2px_2px_0_#000]" : "bg-white text-ink/25 hover:bg-secondary"}`}
+                  >
+                    <Icon n="star" />
+                  </button>
+                ))}
+                <span className="ml-2 self-center text-sm font-black text-ink">{stars ? `${stars}/5` : ""}</span>
+              </div>
+            </div>
+            <label className="block">
+              <span className="mb-1 block text-sm font-black text-ink">{t("um.comment")}</span>
+              <textarea value={fb} onChange={(e) => setFb(e.target.value)} rows={4} maxLength={2000} placeholder={t("um.commentPh")} className="w-full rounded-sm border-2 border-black bg-white p-3 text-sm text-ink outline-none focus:border-primary" />
+            </label>
+          </div>
+          <button onClick={sendFb} disabled={busy || (!fb.trim() && !stars && !Object.keys(answers).length)} className="nb-press mt-3 w-full rounded-sm border-3 border-black bg-coral py-3 font-black text-ink shadow-[4px_4px_0_#000] disabled:opacity-50">
+            {busy ? "..." : t("d.fbSend")}
+          </button>
         </Modal>
       )}
     </div>
