@@ -17,6 +17,7 @@ if (API_KEYS.length === 0) {
 }
 
 let keyIndex = 0;
+const BATCH_SIZE = 10;
 
 async function callGemini(prompt: string): Promise<string> {
   for (let i = 0; i < API_KEYS.length; i++) {
@@ -28,11 +29,15 @@ async function callGemini(prompt: string): Promise<string> {
         config: {
           responseMimeType: 'application/json',
           responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              example_vi: { type: Type.STRING },
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                id: { type: Type.STRING },
+                example_vi: { type: Type.STRING },
+              },
+              required: ['id', 'example_vi'],
             },
-            required: ['example_vi'],
           },
         },
       });
@@ -50,68 +55,82 @@ async function callGemini(prompt: string): Promise<string> {
 }
 
 async function main() {
-  console.log('🚀 Bắt đầu sửa example_vi bị lẫn chữ Hán...');
+  console.log('🚀 Bắt đầu sửa example_vi bị lẫn chữ Hán (gộp 10 câu/lần)...');
 
   let totalFixed = 0;
+  let totalScanned = 0;
   let offset = 0;
-  const limit = 50;
 
   while (true) {
     const { data, error } = await supabase
       .from('idioms')
       .select('id, hanzi, example_hanzi, example_vi')
       .not('example_vi', 'is', null)
-      .range(offset, offset + limit - 1);
+      .range(offset, offset + BATCH_SIZE - 1);
 
     if (error) throw new Error(error.message);
     if (!data || data.length === 0) break;
 
-    for (const row of data) {
-      if (!/[\u4e00-\u9fff]/.test(row.example_vi)) continue;
+    totalScanned += data.length;
 
-      console.log(`🔧 Đang sửa: ${row.hanzi}`);
+    const badRows = data.filter((row) => /[\u4e00-\u9fff]/.test(row.example_vi));
 
-      const prompt = `Bạn là chuyên gia từ điển tiếng Trung. Thành ngữ "${row.hanzi}" có câu ví dụ tiếng Trung sau:
-"${row.example_hanzi}"
+    if (badRows.length === 0) {
+      offset += BATCH_SIZE;
+      continue;
+    }
 
-Câu dịch tiếng Việt hiện tại bị lỗi (lẫn chữ Hán):
-"${row.example_vi}"
+    console.log(`📦 Batch ${Math.floor(offset / BATCH_SIZE) + 1}: ${badRows.length}/${data.length} câu cần sửa...`);
 
-Hãy dịch lại 3 câu ví dụ tiếng Trung trên sang tiếng Việt tự nhiên, chính xác.
+    const prompt = `Bạn là chuyên gia từ điển tiếng Trung. Dưới đây là danh sách các thành ngữ có câu dịch tiếng Việt bị lỗi (lẫn chữ Hán).
+Với mỗi thành ngữ, hãy dịch lại 3 câu ví dụ tiếng Trung sang tiếng Việt tự nhiên, chính xác.
 Yêu cầu:
 - 100% tiếng Việt, KHÔNG lẫn bất kỳ chữ Hán nào.
 - Ngăn cách 3 câu bằng dấu "|".
-- Chỉ trả về JSON object có key "example_vi".`;
+- Trả về JSON mảng các object gồm: id, example_vi. Không giải thích, không bọc markdown.
 
-      try {
-        const raw = await callGemini(prompt);
-        const result = JSON.parse(raw);
+Dữ liệu đầu vào:
+${JSON.stringify(badRows.map((r) => ({ id: r.id, hanzi: r.hanzi, example_hanzi: r.example_hanzi, example_vi: r.example_vi })))}`;
 
-        if (result.example_vi && !/[\u4e00-\u9fff]/.test(result.example_vi)) {
-          const { error: updateErr } = await supabase
-            .from('idioms')
-            .update({ example_vi: result.example_vi })
-            .eq('id', row.id);
+    try {
+      const raw = await callGemini(prompt);
+      const results = JSON.parse(raw);
 
-          if (updateErr) console.error(`❌ Lỗi update ${row.hanzi}: ${updateErr.message}`);
-          else {
-            totalFixed++;
-            console.log(`   ✅ Đã sửa (tổng: ${totalFixed})`);
+      if (Array.isArray(results)) {
+        let batchFixed = 0;
+        const fixedHanziList: string[] = [];
+
+        for (const item of results) {
+          if (item.example_vi && !/[\u4e00-\u9fff]/.test(item.example_vi)) {
+            const { error: updateErr } = await supabase
+              .from('idioms')
+              .update({ example_vi: item.example_vi })
+              .eq('id', item.id);
+
+            if (!updateErr) {
+              totalFixed++;
+              batchFixed++;
+              const row = badRows.find((r) => r.id === item.id);
+              if (row) fixedHanziList.push(row.hanzi);
+            } else {
+              console.error(`❌ Lỗi update ${item.id}: ${updateErr.message}`);
+            }
           }
-        } else {
-          console.warn(`   ⚠️ AI trả về vẫn còn chữ Hán, bỏ qua: ${row.hanzi}`);
         }
-      } catch (err) {
-        console.error(`   ❌ Lỗi parse JSON: ${err}`);
-      }
 
-      await new Promise((r) => setTimeout(r, 2000));
+        console.log(`   ✅ Batch đã sửa: ${batchFixed}/${badRows.length}`);
+        console.log(`   📋 Các câu đã sửa: ${fixedHanziList.join(', ')}`);
+        console.log(`   📊 Tổng đã sửa: ${totalFixed} | Đã quét: ${totalScanned}`);
+      }
+    } catch (err) {
+      console.error(`   ❌ Lỗi: ${err}`);
     }
 
-    offset += limit;
+    offset += BATCH_SIZE;
+    await new Promise((r) => setTimeout(r, 2000));
   }
 
-  console.log(`\n🎉 Hoàn tất! Đã sửa ${totalFixed} câu example_vi.`);
+  console.log(`\n🎉 Hoàn tất! Đã quét ${totalScanned} câu, sửa thành công ${totalFixed} câu.`);
 }
 
 main().catch(console.error);
