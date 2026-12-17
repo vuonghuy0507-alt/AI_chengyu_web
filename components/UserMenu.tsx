@@ -9,6 +9,7 @@ import { useApp } from "./AppProvider";
 
 import { Icon } from "@/components/pixel/Pixel";
 import { SURVEY } from "@/lib/survey";
+import Portal from "./Portal";
 type Panel = null | "profile" | "rename" | "avatar" | "settings" | "feedback";
 
 export function Avatar({ name, url, size = 36 }: { name: string; url: string | null; size?: number }) {
@@ -25,7 +26,8 @@ export function Avatar({ name, url, size = 36 }: { name: string; url: string | n
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-ink/60 p-4" onClick={onClose} role="dialog" aria-modal="true">
+    <Portal>
+    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-ink/80 p-4" onClick={onClose} role="dialog" aria-modal="true">
       <div className="animate-pop w-full max-w-md rounded-sm border-3 border-black bg-white p-6 shadow-[6px_6px_0_#000]" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-xl font-black text-sea-900">{title}</h3>
@@ -34,6 +36,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
         {children}
       </div>
     </div>
+    </Portal>
   );
 }
 

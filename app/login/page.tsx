@@ -119,7 +119,12 @@ function AuthForm() {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="absolute bottom-[14%] left-[3%] hidden w-[34vw] max-w-[520px] lg:block">
+      {/* Bác ngư dân cố định trên mặt nước (62% màn hình, trùng mặt biển của nền) — không trôi khi cuộn, không bắt chuột */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed left-[2%] z-0 hidden w-[min(520px,36vw)] select-none lg:block"
+        style={{ top: "62vh", transform: "translateY(-77%)" }}
+      >
         <FishingStage pose="wait" />
       </div>
       <div className="absolute right-4 top-4 z-20 flex rounded-sm border-2 border-black bg-white text-xs font-black shadow-[2px_2px_0_#000]">

@@ -5,6 +5,7 @@ import { useLang, type DictKey } from "@/lib/i18n";
 import { api } from "@/lib/client";
 import { useApp } from "./AppProvider";
 import { Icon } from "./pixel/Pixel";
+import Portal from "./Portal";
 
 export interface DeckInfo {
   id: string;
@@ -75,7 +76,8 @@ export default function SaveToDeck({ idiomId, hanzi, onClose, onSavedChange }: {
   };
 
   return (
-    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-ink/70 p-4" role="dialog" aria-modal="true" onClick={onClose}>
+    <Portal>
+    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-ink/80 p-4" role="dialog" aria-modal="true" onClick={onClose}>
       <div className="animate-pop w-full max-w-md rounded-sm border-3 border-black bg-sand p-5 shadow-[6px_6px_0_#000] sm:p-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -125,5 +127,6 @@ export default function SaveToDeck({ idiomId, hanzi, onClose, onSavedChange }: {
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

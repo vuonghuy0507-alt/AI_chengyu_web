@@ -89,7 +89,9 @@ export default function OceanBackground() {
   }, []);
   // Trang chủ: mặt biển ở 62% màn hình (thuyền ngư dân nổi trên đó). Trang khác: phần lớn là cảnh dưới biển.
   const home = pathname === "/";
-  const seaTop = home ? 62 : 14;
+  // Trang chủ + trang đăng nhập: có mặt nước ở 62% màn hình để thuyền ngư dân nổi trên đó
+  const surface = home || pathname === "/login" || pathname === "/signup" || pathname === "/reset-password";
+  const seaTop = surface ? 62 : 14;
   const night = phase === "night";
   const water = `${seaTop}%`;
   const inWater = (p: number) => `calc(${water} + (100% - ${water}) * ${p / 100})`;
@@ -107,7 +109,7 @@ export default function OceanBackground() {
           />
         ))}
       {/* mặt trời / mặt trăng */}
-      <div className="absolute" style={{ right: "8%", top: home ? "9%" : "1%" }}>
+      <div className="absolute" style={{ right: "8%", top: surface ? "9%" : "1%" }}>
         {night ? (
           <span className="relative block h-14 w-14 border-3 border-black bg-[#F4F1DE] shadow-[4px_4px_0_#000] sm:h-16 sm:w-16">
             <span className="absolute left-2 top-3 h-3 w-3 bg-[#D8D2B8]" />
@@ -115,14 +117,14 @@ export default function OceanBackground() {
           </span>
         ) : (
           <span className="animate-sun block">
-            <Px name="sun" k={home ? 1.2 : 0.8} />
+            <Px name="sun" k={surface ? 1.2 : 0.8} />
           </span>
         )}
       </div>
       {/* mây trôi — nằm ở hai rìa */}
       {[
-        { top: home ? 4 : 0.5, left: 1, k: 1, d: 46 },
-        { top: home ? 22 : 4, left: 82, k: 0.9, d: 60 },
+        { top: surface ? 4 : 0.5, left: 1, k: 1, d: 46 },
+        { top: surface ? 22 : 4, left: 82, k: 0.9, d: 60 },
       ].map((c, i) => (
         <div key={i} className="absolute" style={{ top: `${c.top}%`, left: `${c.left}%`, animation: `cloud-drift ${c.d}s steps(60) ${-i * 9}s infinite alternate`, opacity: night ? 0.35 : 1 }}>
           <Px name="cloud" k={c.k} />
@@ -130,7 +132,7 @@ export default function OceanBackground() {
       ))}
       {/* hải âu */}
       {!night &&
-        [{ top: home ? 14 : 2, d: 40, delay: -5 }].map((g, i) => (
+        [{ top: surface ? 14 : 2, d: 40, delay: -5 }].map((g, i) => (
           <div key={i} className="absolute left-0" style={{ top: `${g.top}%`, animation: `swim-r ${g.d}s linear ${g.delay}s infinite` }}>
             <Frames a="gull" b="gull2" speed={0.6} />
           </div>

@@ -14,7 +14,7 @@ export default function GlobalLoading({ active }: { active: boolean }) {
           key="global-loading"
           role="status"
           aria-live="polite"
-          className="fixed inset-0 z-[150] flex flex-col items-center justify-center bg-[#7EC8FF]"
+          className="fixed inset-0 z-[150] bg-[#7EC8FF]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: 0.15 } }}
           exit={{ opacity: 0, transition: { duration: 0.18, delay: 0.3 } }}

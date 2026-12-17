@@ -10,6 +10,7 @@ import { Bubbles, Shell, Starfish } from "@/components/Decor";
 import SaveToDeck, { deckName, type DeckInfo } from "@/components/SaveToDeck";
 
 import { Icon } from "@/components/pixel/Pixel";
+import Portal from "@/components/Portal";
 type Item = Idiom & { hanviet: string };
 type Field = "hanzi" | "pinyin" | "hanviet" | "meaning_vn" | "meaning_cn" | "example" | "story";
 interface Custom {
@@ -96,7 +97,8 @@ function CustomizeModal({ item, value, onSave, onClose }: { item: Item; value: C
   const toggle = (side: "front" | "back", f: Field) =>
     setC((x) => ({ ...x, [side]: x[side].includes(f) ? x[side].filter((y) => y !== f) : ALL_FIELDS.filter((y) => x[side].includes(y) || y === f) }));
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-ink/60 p-3" onClick={onClose}>
+    <Portal>
+    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-ink/80 p-3" onClick={onClose}>
       <div className="glass animate-pop max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-sm p-5 sm:p-7 scrollbar-thin" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-bold text-sea-800"><Icon n="palette" /> {t("f.custom")} · <span className="font-han text-[#C2410C]">{item.hanzi}</span></h2>
@@ -135,6 +137,7 @@ function CustomizeModal({ item, value, onSave, onClose }: { item: Item; value: C
         </div>
       </div>
     </div>
+    </Portal>
   );
 }
 

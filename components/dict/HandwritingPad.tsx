@@ -5,6 +5,7 @@ import { useLang } from "@/lib/i18n";
 import { api } from "@/lib/client";
 
 import { Icon } from "@/components/pixel/Pixel";
+import Portal from "@/components/Portal";
 /** Khung viết tay chữ Hán — nhận dạng bằng Gemini */
 export default function HandwritingPad({ onPick, onClose }: { onPick: (s: string) => void; onClose: () => void }) {
   const { t } = useLang();
@@ -72,7 +73,8 @@ export default function HandwritingPad({ onPick, onClose }: { onPick: (s: string
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-ink/60 p-4" onClick={onClose}>
+    <Portal>
+    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-ink/80 p-4" onClick={onClose}>
       <div className="glass animate-pop w-full max-w-sm rounded-sm p-5" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
           <p className="font-bold text-sea-800"><Icon n="pencil" /> {t("search.hand")}</p>
@@ -110,5 +112,6 @@ export default function HandwritingPad({ onPick, onClose }: { onPick: (s: string
         )}
       </div>
     </div>
+    </Portal>
   );
 }
