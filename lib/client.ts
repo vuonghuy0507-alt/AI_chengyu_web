@@ -22,8 +22,22 @@ export function todayKey() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** Phát âm bằng giọng đọc của trình duyệt */
-export function speak(text: string, lang = "zh-CN") {
+/** Giọng nam / nữ có sẵn trong trình duyệt (Windows, macOS, Android, iOS, Chrome…) — nhận theo tên */
+const MALE = /yunxi|yunjian|yunyang|yunxia|yunze|yunfeng|yunhao|yunye|kangkang|li-?mu|liang|\bmale\b|男/i;
+const FEMALE = /xiaoxiao|xiaoyi|xiaochen|xiaohan|xiaomo|xiaorui|huihui|yaoyao|ting-?ting|mei-?jia|sin-?ji|yu-?shu|lili|google|female|女/i;
+
+function zhVoices(lang: string) {
+  const all = window.speechSynthesis?.getVoices() || [];
+  const pre = lang.toLowerCase().slice(0, 2);
+  const zh = all.filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith(pre));
+  // ưu tiên Trung Quốc đại lục, giọng "Natural"/"Online" (tự nhiên hơn)
+  const score = (v: SpeechSynthesisVoice) =>
+    (/zh-cn|cmn/i.test(v.lang.replace("_", "-")) ? 4 : 0) + (/natural|online|enhanced|premium/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
+  return zh.sort((a, b) => score(b) - score(a));
+}
+
+/** Phát âm bằng giọng đọc của trình duyệt; voice = "female" | "male" (máy không có giọng nam -> hạ cao độ giọng mặc định) */
+export function speak(text: string, lang = "zh-CN", voice?: "female" | "male") {
   try {
     const synth = window.speechSynthesis;
     if (!synth) return false;
@@ -31,8 +45,13 @@ export function speak(text: string, lang = "zh-CN") {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;
     u.rate = 0.8;
-    const voice = synth.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase().startsWith(lang.toLowerCase().slice(0, 2)));
-    if (voice) u.voice = voice;
+    const list = zhVoices(lang);
+    let v: SpeechSynthesisVoice | undefined;
+    if (voice === "male") v = list.find((x) => MALE.test(x.name));
+    else if (voice === "female") v = list.find((x) => FEMALE.test(x.name) && !MALE.test(x.name)) || list.find((x) => !MALE.test(x.name));
+    if (voice === "male" && !v) u.pitch = 0.55; // không có giọng nam: giả giọng trầm
+    v = v || list[0];
+    if (v) u.voice = v;
     synth.speak(u);
     return true;
   } catch {

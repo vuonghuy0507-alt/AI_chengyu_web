@@ -7,16 +7,14 @@ import { Icon } from "@/components/pixel/Pixel";
 import Portal from "@/components/Portal";
 
 /**
- * Nút phát âm dùng chung toàn web — giọng Kokoro (nữ / nam) chạy trên máy chủ của web.
+ * Nút phát âm dùng chung toàn web — giọng đọc mặc định của trình duyệt, chọn giọng nữ / nam.
  * - Máy tính: rê chuột vào nút -> hiện 2 lựa chọn "Giọng nữ" / "Giọng nam" (giữ nguyên khi đưa chuột vào menu).
  *   Bấm thẳng vào nút -> đọc bằng giọng đã chọn gần nhất.
  * - Điện thoại: chạm -> đọc ngay + hiện menu để đổi giọng.
- * - Lỗi / chưa có mô hình -> tự quay về giọng của trình duyệt.
  */
 export type Voice = "female" | "male";
 const KEY = "chengyu:voice";
 
-let current: HTMLAudioElement | null = null;
 const listeners = new Set<(id: string | null) => void>();
 let playingId: string | null = null;
 const setPlaying = (id: string | null) => {
@@ -24,28 +22,32 @@ const setPlaying = (id: string | null) => {
   listeners.forEach((f) => f(id));
 };
 
-export async function playChinese(text: string, voice?: Voice, id = text) {
+/** Đọc tiếng Trung bằng giọng mặc định của trình duyệt, theo giọng nữ / nam đã chọn */
+export function playChinese(text: string, voice?: Voice, id = text) {
   const v: Voice = voice || lsGet<Voice>(KEY, "female");
-  try {
-    current?.pause();
-    window.speechSynthesis?.cancel();
-  } catch {}
-  setPlaying(id);
-  try {
-    const a = new Audio(`/api/tts?text=${encodeURIComponent(text)}&voice=${v}`);
-    current = a;
-    await new Promise<void>((resolve, reject) => {
-      a.onended = () => resolve();
-      a.onerror = () => reject(new Error("audio"));
-      a.play().catch(reject);
-    });
-  } catch {
-    // dự phòng: giọng trình duyệt
-    if (current && !current.paused) return;
-    speak(text);
-  } finally {
-    if (playingId === id) setPlaying(null);
+  const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
+  // một số trình duyệt nạp danh sách giọng chậm -> đợi 1 nhịp
+  if (synth && !synth.getVoices().length) {
+    let fired = false;
+    const once = () => {
+      if (fired) return;
+      fired = true;
+      synth.removeEventListener?.("voiceschanged", once);
+      playChinese(text, v, id);
+    };
+    synth.addEventListener?.("voiceschanged", once);
+    setTimeout(once, 400);
+    return;
   }
+  setPlaying(id);
+  speak(text, "zh-CN", v);
+  // tắt trạng thái "đang đọc" khi xong
+  const t = setInterval(() => {
+    if (!synth?.speaking) {
+      clearInterval(t);
+      if (playingId === id) setPlaying(null);
+    }
+  }, 250);
 }
 
 export default function SpeakButton({
@@ -141,7 +143,7 @@ export default function SpeakButton({
         }}
         className={className}
       >
-        {busy ? <span className="inline-block h-[1em] w-[1em] animate-spin rounded-full border-2 border-current border-t-transparent align-[-0.125em]" aria-hidden /> : children ?? <Icon n="volume" />}
+        <span className={busy ? "opacity-60" : undefined}>{children ?? <Icon n="volume" />}</span>
       </button>
       {open && pos && (
         <Portal>
