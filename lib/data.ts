@@ -44,6 +44,8 @@ function norm<T extends object>(row: T): T & Idiom {
   };
 }
 const normAll = <T extends object>(rows: T[] | null | undefined) => (rows || []).map(norm);
+/** Chuẩn hóa dòng DB (meaning_vi/story_vi -> meaning_vn/story_vn) cho module khác dùng */
+export const normIdioms = <T extends object>(rows: T[] | null | undefined) => normAll(rows);
 
 /* ============================== NGƯỜI DÙNG ============================== */
 

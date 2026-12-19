@@ -40,11 +40,11 @@ function fieldValue(i: Item, f: Field): string {
     case "hanzi": return i.hanzi;
     case "pinyin": return i.pinyin;
     case "hanviet": return i.hanviet;
-    case "meaning_vn": return i.meaning_vn || "";
+    case "meaning_vn": return i.meaning_vn || (i as { meaning_vi?: string }).meaning_vi || "";
     case "meaning_cn": return i.meaning_cn || "";
     case "example": return ex ? `${ex.replace(/[～~]/g, i.hanzi)}${exVi ? `\n→ ${exVi}` : ""}` : "";
     case "story": {
-      const s = i.story_vn || i.story_cn || "";
+      const s = i.story_vn || (i as { story_vi?: string }).story_vi || i.story_cn || "";
       return s.length > 160 ? s.slice(0, 160) + "…" : s;
     }
   }

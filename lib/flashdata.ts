@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { IS_DEMO } from "./env";
 import { demoIdioms } from "./demo";
-import { getIdiomsByHanziFull, getIdiomsByIds, getSavedIds, setSaved } from "./data";
+import { getIdiomsByHanziFull, getIdiomsByIds, getSavedIds, normIdioms, setSaved } from "./data";
 import { geminiJSON, hasGemini } from "./gemini";
 import { readJson, writeJson } from "./store";
 import type { Idiom } from "./types";
@@ -70,7 +70,8 @@ export async function hskPage(level: HskLevel, page: number, size = 24): Promise
     ({ data, error, count } = await run());
   }
   if (error) console.error("[hsk]", error.message);
-  return { items: (data as Idiom[]) || [], total: count || 0 };
+  // chuẩn hóa tên cột (DB dùng meaning_vi / story_vi) -> flashcard đọc được nghĩa & câu chuyện tiếng Việt
+  return { items: normIdioms(data as object[]), total: count || 0 };
 }
 
 /* ============================== 2. THẺ THEO CHỦ ĐỀ (AI) ============================== */
