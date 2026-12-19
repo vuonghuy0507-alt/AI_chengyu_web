@@ -225,6 +225,31 @@ export async function setInDeck(uid: string, deckId: string, idiomId: string, on
   else await syncSaved(uid, f, [idiomId]);
 }
 
+/** Thêm / bỏ nhiều thành ngữ cùng lúc (nút "Chọn toàn bộ" ở trang Thẻ ôn tập) */
+export async function setManyInDeck(uid: string, deckId: string, idiomIds: string[], on: boolean) {
+  const f = await loadDecks(uid);
+  const d = f.decks.find((x) => x.id === deckId);
+  if (!d) throw new Error("deck");
+  const ids = [...new Set(idiomIds.map(String))];
+  if (on) {
+    const add = ids.filter((x) => !d.ids.includes(x));
+    d.ids = [...add, ...d.ids];
+    await writeJson(deckPath(uid), f);
+    for (const id of add) await setSaved(uid, id, true).catch(() => {});
+    return add.length;
+  }
+  d.ids = d.ids.filter((x) => !ids.includes(x));
+  await writeJson(deckPath(uid), f);
+  await syncSaved(uid, f, ids);
+  return ids.length;
+}
+
+/** Mọi thành ngữ đã lưu (hợp của các bộ) — để đánh dấu "Đã lưu" */
+export async function savedIdsOf(uid: string) {
+  const f = await loadDecks(uid);
+  return [...new Set(f.decks.flatMap((d) => d.ids))];
+}
+
 /** Bỏ hẳn khỏi mọi bộ (nút xóa thẻ) */
 export async function removeEverywhere(uid: string, idiomId: string) {
   const f = await loadDecks(uid);

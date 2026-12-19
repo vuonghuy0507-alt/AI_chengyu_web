@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { errorJson, isResponse, requireUser } from "@/lib/api";
 import { ensureHanviet, hanvietOf } from "@/lib/hanviet";
-import { createDeck, deckItems, decksOf, deleteDeck, listDecks, removeEverywhere, renameDeck, setInDeck } from "@/lib/flashdata";
+import { createDeck, deckItems, decksOf, deleteDeck, listDecks, removeEverywhere, renameDeck, savedIdsOf, setInDeck, setManyInDeck } from "@/lib/flashdata";
 
 /** Bộ thẻ của người dùng: danh sách / thẻ trong bộ / các bộ chứa một thành ngữ */
 export async function GET(req: Request) {
@@ -15,6 +15,7 @@ export async function GET(req: Request) {
       await ensureHanviet(rows);
       return NextResponse.json({ items: rows.map((i) => ({ ...i, hanviet: hanvietOf(i.hanzi, i.pinyin) })) });
     }
+    if (u.searchParams.get("saved")) return NextResponse.json({ ids: await savedIdsOf(user.id) });
     const of = u.searchParams.get("of");
     const decks = await listDecks(user.id);
     return NextResponse.json({ decks, in: of ? await decksOf(user.id, of) : [] });
@@ -48,6 +49,13 @@ export async function POST(req: Request) {
         if (!b.deckId || !b.idiomId) return errorJson("thiếu dữ liệu", 400);
         await setInDeck(user.id, String(b.deckId), String(b.idiomId), b.action === "add");
         break;
+      case "addMany":
+      case "removeMany": {
+        const ids = (b.ids || []).map(String).slice(0, 500);
+        if (!ids.length) return errorJson("thiếu dữ liệu", 400);
+        const n = await setManyInDeck(user.id, String(b.deckId || "default"), ids, b.action === "addMany");
+        return NextResponse.json({ ok: true, n });
+      }
       case "removeAll":
         if (!b.idiomId) return errorJson("thiếu dữ liệu", 400);
         await removeEverywhere(user.id, String(b.idiomId));

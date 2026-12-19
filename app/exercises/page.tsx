@@ -12,7 +12,10 @@ import SearchBox from "@/components/dict/SearchBox";
 import ExerciseExplanation from "@/components/ExerciseExplanation";
 
 import { Icon } from "@/components/pixel/Pixel";
+import { deckName, type DeckInfo } from "@/components/SaveToDeck";
 type Picked = Pick<IdiomLite, "id" | "hanzi" | "pinyin">;
+/** Tối đa số thành ngữ mỗi lần tạo bài tập (khớp với API) */
+const MAX_PICK = 30;
 
 /* ============================ DẠNG 1: ĐIỀN CHỮ ============================ */
 function FillItem({ q, n, value, checked, onChange, onCheck }: { q: FillQ; n: number; value: string[]; checked: boolean; onChange: (v: string[]) => void; onCheck: () => void }) {
@@ -283,6 +286,8 @@ function ExercisesInner() {
   const [source, setSource] = useState<"flash" | "pick" | null>(params.get("src") === "flash" ? "flash" : null);
   const [flash, setFlash] = useState<Picked[] | null>(null);
   const [selected, setSelected] = useState<Picked[]>([]);
+  const [decks, setDecks] = useState<DeckInfo[]>([]);
+  const [deckId, setDeckId] = useState<string>(params.get("deck") || "");
   const [set, setSet] = useState<ExerciseSet | null>(null);
   const [busy, setBusy] = useState(false);
   const [fillAns, setFillAns] = useState<Record<string, string[]>>({});
@@ -295,16 +300,32 @@ function ExercisesInner() {
 
   useEffect(() => {
     if (source !== "flash") return;
-    // ?deck=<id>: chỉ lấy thẻ của bộ đang xem ở trang Thẻ ôn tập
-    const deck = params.get("deck");
-    api<{ items: Picked[] }>(deck ? `/api/decks?id=${encodeURIComponent(deck)}` : "/api/saved")
+    api<{ decks: DeckInfo[] }>("/api/decks")
+      .then((r) => setDecks(r.decks || []))
+      .catch(() => setDecks([]));
+  }, [source]);
+
+  useEffect(() => {
+    if (source !== "flash") return;
+    // deckId rỗng = tất cả thẻ đã lưu; có id = chỉ thẻ trong bộ đó
+    setFlash(null);
+    api<{ items: Picked[] }>(deckId ? `/api/decks?id=${encodeURIComponent(deckId)}` : "/api/saved")
       .then((r) => {
         const items = r.items.map((i) => ({ id: String(i.id), hanzi: i.hanzi, pinyin: i.pinyin }));
         setFlash(items);
-        setSelected(items.slice(0, 15));
+        // ?ids=a,b,c: chọn sẵn các thẻ người dùng đã tick ở trang Thẻ ôn tập
+        const want = deckId === (params.get("deck") || "") ? (params.get("ids") || "").split(",").filter(Boolean) : [];
+        const pre = want.length ? items.filter((i) => want.includes(i.id)) : items;
+        setSelected(pre.slice(0, MAX_PICK));
       })
       .catch(() => setFlash([]));
-  }, [source]);
+  }, [source, deckId]);
+
+  const selectAll = () => {
+    if (!flash?.length) return;
+    setSelected(flash.slice(0, MAX_PICK));
+    if (flash.length > MAX_PICK) toast(t("ex.capped").split("{n}").join(String(MAX_PICK)), "info");
+  };
 
   const resetAnswers = () => {
     setFillAns({});
@@ -406,10 +427,39 @@ function ExercisesInner() {
                 onPick={(item) => {
                   if (!("id" in item)) return toast(`${item.hanzi}: ${t("search.notInDb")}`, "info");
                   if (selected.some((s) => s.id === String(item.id))) return;
-                  if (selected.length >= 15) return toast(t("ex.max15"), "info");
+                  if (selected.length >= MAX_PICK) return toast(t("ex.max15"), "info");
                   setSelected((xs) => [...xs, { id: String(item.id), hanzi: item.hanzi, pinyin: item.pinyin }]);
                 }}
               />
+            </div>
+          )}
+          {source === "flash" && (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 text-sm font-bold text-sea-800">
+                <Icon n="cards" /> {t("ex.deck")}
+                <select
+                  value={deckId}
+                  onChange={(e) => setDeckId(e.target.value)}
+                  className="min-h-10 max-w-[60vw] rounded-sm border-2 border-black bg-white px-2 py-1.5 text-sm font-semibold text-ink shadow-[2px_2px_0_#000]"
+                >
+                  <option value="">{t("ex.allSaved")}</option>
+                  {decks.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {deckName(d, t)} ({d.count})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!!flash?.length && (
+                <div className="ml-auto flex gap-2">
+                  <button onClick={selectAll} className="nb-press rounded-sm border-2 border-black bg-buoy px-3 py-1.5 text-sm font-bold text-ink shadow-[2px_2px_0_#000]">
+                    <Icon n="check" /> {t("ex.selectAll")}
+                  </button>
+                  <button onClick={() => setSelected([])} disabled={!selected.length} className="nb-press rounded-sm border-2 border-black bg-white px-3 py-1.5 text-sm font-bold text-ink shadow-[2px_2px_0_#000] disabled:opacity-50">
+                    <Icon n="close" /> {t("ex.clearAll")}
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {source === "flash" && flash === null && <div className="skeleton h-12 rounded-sm" />}
@@ -421,7 +471,10 @@ function ExercisesInner() {
                 return (
                   <button
                     key={f.id}
-                    onClick={() => setSelected((xs) => (on ? xs.filter((x) => x.id !== f.id) : xs.length >= 15 ? xs : [...xs, f]))}
+                    onClick={() => {
+                      if (!on && selected.length >= MAX_PICK) return toast(t("ex.max15"), "info");
+                      setSelected((xs) => (on ? xs.filter((x) => x.id !== f.id) : [...xs, f]));
+                    }}
                     className={`font-han rounded-sm px-3 py-1.5 text-base font-bold ring-2 transition ${on ? "bg-sea-600 text-ink ring-black" : "bg-white text-sea-700 ring-black"}`}
                   >
                     {on ? <><Icon n="check" /> </> : ""}{f.hanzi}
@@ -442,7 +495,7 @@ function ExercisesInner() {
             </div>
           )}
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm font-semibold text-sea-700">{t("ex.selected")}: {selected.length}</span>
+            <span className={`text-sm font-semibold ${selected.length >= MAX_PICK ? "text-[#C2410C]" : "text-sea-700"}`}>{t("ex.selected")}: {selected.length} / {MAX_PICK}</span>
             <button
               onClick={generate}
               disabled={busy || !selected.length}

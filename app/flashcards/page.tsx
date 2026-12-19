@@ -174,10 +174,22 @@ export default function FlashcardsPage() {
   const [aiCount, setAiCount] = useState(10);
   const [newDeck, setNewDeck] = useState("");
   const [busy, setBusy] = useState(false);
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const [selecting, setSelecting] = useState(false);
+  const [sel, setSel] = useState<Set<string>>(new Set());
   const key = user ? `chengyu:fc:${user.id}` : null;
   const zh = lang === "zh";
 
-  const loadDecks = useCallback(() => api<{ decks: DeckInfo[] }>("/api/decks").then((r) => setDecks(r.decks)).catch(() => setDecks([])), []);
+  const loadSaved = useCallback(() => api<{ ids: string[] }>("/api/decks?saved=1").then((r) => setSavedIds(new Set(r.ids.map(String)))).catch(() => {}), []);
+  const loadDecks = useCallback(() => {
+    loadSaved();
+    return api<{ decks: DeckInfo[] }>("/api/decks").then((r) => setDecks(r.decks)).catch(() => setDecks([]));
+  }, [loadSaved]);
+  // đổi bộ thẻ đang xem -> thoát chế độ chọn
+  useEffect(() => {
+    setSelecting(false);
+    setSel(new Set());
+  }, [source]);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("tab");
     if (q === "hsk" || q === "topic" || q === "mine") setTab(q);
@@ -293,6 +305,66 @@ export default function FlashcardsPage() {
     return `【${t("f.front")}】\n${side(c.front, c.frontNote)}\n\n【${t("f.back")}】\n${side(c.back, c.backNote)}`;
   };
   const owned = source?.kind === "deck";
+  /** Lưu nhanh 1 thẻ (bộ chủ đề / HSK / AI) vào bộ thẻ chung — không cần sang trang tra cứu */
+  const quickSave = async (i: Item) => {
+    const id = String(i.id);
+    try {
+      await api("/api/decks", { json: { action: "add", deckId: "default", idiomId: id } });
+      setSavedIds((xs) => new Set(xs).add(id));
+      toast(`${t("deck.addedTo")} ${t("deck.default")}`);
+      loadDecks();
+    } catch {
+      toast(t("toast.error"), "error");
+    }
+  };
+  const toggleSel = (id: string) =>
+    setSel((xs) => {
+      const n = new Set(xs);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const selectAll = () => setSel(new Set((items || []).map((i) => String(i.id))));
+  const saveSelected = async () => {
+    if (!sel.size) return;
+    setBusy(true);
+    try {
+      const r = await api<{ n: number }>("/api/decks", { json: { action: "addMany", deckId: "default", ids: [...sel] } });
+      setSavedIds((xs) => new Set([...xs, ...sel]));
+      toast(t("fl2.savedMany").replace("{n}", String(r.n ?? sel.size)));
+      setSelecting(false);
+      setSel(new Set());
+      loadDecks();
+    } catch {
+      toast(t("toast.error"), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const removeSelected = async () => {
+    if (source?.kind !== "deck" || !sel.size) return;
+    if (!window.confirm(t("fl2.confirmDelMany").replace("{n}", String(sel.size)))) return;
+    setBusy(true);
+    try {
+      await api("/api/decks", { json: { action: "removeMany", deckId: source.deck.id, ids: [...sel] } });
+      setItems((xs) => (xs || []).filter((x) => !sel.has(String(x.id))));
+      setPos(0);
+      setSel(new Set());
+      setSelecting(false);
+      toast(t("toast.unsaved"), "info");
+      loadDecks();
+    } catch {
+      toast(t("toast.error"), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const practiceSelected = () => {
+    if (source?.kind !== "deck" || !sel.size) return;
+    const ids = [...sel].slice(0, 30);
+    if (sel.size > 30) toast(t("ex.capped").split("{n}").join("30"), "info");
+    navigate(`/exercises?src=flash&deck=${encodeURIComponent(source.deck.id)}&ids=${ids.join(",")}`);
+  };
   const remove = async (i: Item) => {
     if (source?.kind !== "deck") return;
     if (!window.confirm(t("f.confirmDel").replace("{w}", i.hanzi))) return;
@@ -326,8 +398,10 @@ export default function FlashcardsPage() {
       <button onClick={() => downloadCardPng({ hanzi: i.hanzi, pinyin: i.pinyin, hanviet: zh ? "" : i.hanviet, meaning: (zh ? i.meaning_cn : i.meaning_vn) || i.meaning_cn || i.meaning_vn || "", example: splitPipe(i.example_hanzi)[0], hsk: hskLabel(i.hsk_level) }, `flashcard-${i.hanzi}.png`)} className={`${btn} bg-white`}><Icon n="download" /> {t("f.download")}</button>
       {owned ? (
         <button onClick={() => remove(i)} className={`${btn} bg-white text-red-700`}><Icon n="trash" /> {t("f.delete")}</button>
+      ) : savedIds.has(String(i.id)) ? (
+        <button onClick={() => setPicker(i)} title={t("fl2.manageDecks")} className={`${btn} bg-kelp`}><Icon n="check" /> {t("fl2.saved")}</button>
       ) : (
-        <button onClick={() => setPicker(i)} className={`${btn} bg-buoy`}><Icon n="shell" /> {t("d.save")}</button>
+        <button onClick={() => quickSave(i)} className={`${btn} bg-buoy`}><Icon n="shell" /> {t("fl2.saveCard")}</button>
       )}
     </div>
   );
@@ -388,6 +462,11 @@ export default function FlashcardsPage() {
                 ))}
               </div>
             )}
+            {!!items?.length && (
+              <button onClick={() => { setSelecting((v) => !v); setSel(new Set()); }} aria-pressed={selecting} className={`${btn} ${selecting ? "bg-ink text-white" : "bg-white"}`}>
+                <Icon n="check" /> {selecting ? t("fl2.selectDone") : t("fl2.select")}
+              </button>
+            )}
             {owned && !!items?.length && (
               <button onClick={() => navigate(`/exercises?src=flash&deck=${encodeURIComponent((source as { deck: DeckInfo }).deck.id)}`)} className={`${btn} bg-primary`}><Icon n="star" /> {t("f.practice")}</button>
             )}
@@ -401,6 +480,24 @@ export default function FlashcardsPage() {
               </>
             )}
           </div>
+
+          {selecting && !!items?.length && (
+            <div className="content-plate sticky top-[calc(var(--nav-h)+8px)] z-20 mb-5 flex flex-wrap items-center gap-2 p-3">
+              <span className="text-sm font-black text-ink">{t("fl2.selected").replace("{n}", String(sel.size)).replace("{total}", String(items.length))}</span>
+              <button onClick={selectAll} className={`${btn} bg-buoy`}><Icon n="check" /> {t("ex.selectAll")}</button>
+              <button onClick={() => setSel(new Set())} disabled={!sel.size} className={`${btn} bg-white disabled:opacity-50`}><Icon n="close" /> {t("ex.clearAll")}</button>
+              <span className="ml-auto flex flex-wrap gap-2">
+                {owned ? (
+                  <>
+                    <button onClick={practiceSelected} disabled={!sel.size} className={`${btn} bg-primary disabled:opacity-50`}><Icon n="star" /> {t("f.practice")}</button>
+                    <button onClick={removeSelected} disabled={!sel.size || busy} className={`${btn} bg-white text-red-700 disabled:opacity-50`}><Icon n="trash" /> {t("fl2.delSelected")}</button>
+                  </>
+                ) : (
+                  <button onClick={saveSelected} disabled={!sel.size || busy} className={`${btn} bg-buoy disabled:opacity-50`}><Icon n="shell" /> {t("fl2.saveSelected")}</button>
+                )}
+              </span>
+            </div>
+          )}
 
           {!items ? (
             source.kind === "ai" ? (
@@ -424,12 +521,25 @@ export default function FlashcardsPage() {
           ) : mode === "grid" ? (
             <>
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {items.map((i, k) => (
-                  <div key={i.id} className="animate-pop">
-                    <FlipCard item={i} custom={customOf(String(i.id))} hint={t("f.flip")} tone={TONES[k % 4]} />
-                    <Actions i={i} />
-                  </div>
-                ))}
+                {items.map((i, k) => {
+                  const on = sel.has(String(i.id));
+                  return (
+                    <div key={i.id} className={`animate-pop relative ${selecting && on ? "outline outline-4 outline-offset-4 outline-coral" : ""}`}>
+                      {selecting && (
+                        <button
+                          onClick={() => toggleSel(String(i.id))}
+                          aria-pressed={on}
+                          aria-label={i.hanzi}
+                          className={`absolute -left-2 -top-2 z-20 grid h-9 w-9 place-items-center rounded-sm border-3 border-black text-lg shadow-[2px_2px_0_#000] ${on ? "bg-coral text-ink" : "bg-white text-transparent"}`}
+                        >
+                          <Icon n="check" />
+                        </button>
+                      )}
+                      <FlipCard item={i} custom={customOf(String(i.id))} hint={t("f.flip")} tone={TONES[k % 4]} />
+                      <Actions i={i} />
+                    </div>
+                  );
+                })}
               </div>
               {source.kind === "hsk" && items.length < hskPage.total && (
                 <div className="mt-6 text-center">

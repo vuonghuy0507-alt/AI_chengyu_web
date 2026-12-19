@@ -55,9 +55,9 @@ function BigPixelWave() {
 
 const FEATURES: { href: string; icon: IconName; title: DictKey; desc: DictKey }[] = [
   { href: "/dictionary", icon: "search" as IconName, title: "nav.dict", desc: "home.f.dict" },
-  { href: "/polish", icon: "pen" as IconName, title: "nav.polish", desc: "home.f.polish" },
-  { href: "/exercises", icon: "notes" as IconName, title: "nav.exercise", desc: "home.f.ex" },
   { href: "/flashcards", icon: "cards" as IconName, title: "nav.flash", desc: "home.f.flash" },
+  { href: "/exercises", icon: "notes" as IconName, title: "nav.exercise", desc: "home.f.ex" },
+  { href: "/polish", icon: "pen" as IconName, title: "nav.polish", desc: "home.f.polish" },
 ];
 
 export default function Home() {
@@ -271,7 +271,7 @@ export default function Home() {
           <section>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="title-plate text-xl font-black"><Icon n="shell" /> {t("home.random")}</h2>
-              <button onClick={loadCards} className="nb-press min-h-9 rounded-sm border-2 border-black bg-white px-3 py-1.5 text-xs font-black text-ink shadow-[3px_3px_0_#000]"><Icon n="reload" /> {t("home.more")}</button>
+              <span className="rounded-sm border-2 border-black bg-buoy px-3 py-1.5 text-xs font-black text-ink shadow-[3px_3px_0_#000]"><Icon n="sun" /> {t("home.dailyNote")}</span>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {cards === null

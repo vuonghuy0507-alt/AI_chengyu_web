@@ -10,9 +10,9 @@ import { Icon, type IconName } from "@/components/pixel/Pixel";
 const LINKS: { href: string; key: DictKey; icon: IconName }[] = [
   { href: "/", key: "nav.home", icon: "sail" },
   { href: "/dictionary", key: "nav.dict", icon: "search" },
-  { href: "/polish", key: "nav.polish", icon: "pen" },
-  { href: "/exercises", key: "nav.exercise", icon: "notes" },
   { href: "/flashcards", key: "nav.flash", icon: "cards" },
+  { href: "/exercises", key: "nav.exercise", icon: "notes" },
+  { href: "/polish", key: "nav.polish", icon: "pen" },
 ];
 
 /** Thanh điều hướng: nền xanh navy đặc, viền đen 3px, dải sóng pixel phía dưới */

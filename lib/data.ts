@@ -320,17 +320,41 @@ export async function addFeedback(userId: string, idiomId: string | null, conten
 }
 
 /** Nhiều thành ngữ ngẫu nhiên (1 lần đếm + n truy vấn song song), ưu tiên có nghĩa tiếng Việt */
-export async function randomIdioms(n: number): Promise<Idiom[]> {
-  if (IS_DEMO) return [...demoIdioms()].sort(() => Math.random() - 0.5).slice(0, n);
+/** PRNG có hạt giống (để "ngẫu nhiên theo ngày" ra cùng một kết quả cả ngày) */
+function seeded(seed: string) {
+  let h = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) {
+    h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return () => {
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
+}
+
+/** n thành ngữ ngẫu nhiên; truyền `seed` (vd ngày "2026-12-19") để cố định kết quả theo hạt giống */
+export async function randomIdioms(n: number, seed?: string): Promise<Idiom[]> {
+  const rnd = seed ? seeded(seed) : Math.random;
+  if (IS_DEMO) {
+    const all = [...demoIdioms()];
+    for (let i = all.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [all[i], all[j]] = [all[j], all[i]];
+    }
+    return all.slice(0, n);
+  }
   const supabase = await createClient();
   const vn = await vnCol(supabase);
   const { count } = await supabase.from("idioms").select("id", { count: "exact", head: true }).not(vn, "is", null);
   if (!count) return [];
   const offsets = new Set<number>();
-  while (offsets.size < Math.min(n, count)) offsets.add(Math.floor(Math.random() * count));
+  while (offsets.size < Math.min(n, count)) offsets.add(Math.floor(rnd() * count));
   const rows = await Promise.all(
     [...offsets].map(async (o) => {
-      const { data } = await supabase.from("idioms").select("*").not(vn, "is", null).range(o, o);
+      // order theo id để cùng offset luôn ra cùng một dòng
+      const { data } = await supabase.from("idioms").select("*").not(vn, "is", null).order("id").range(o, o);
       return data?.[0] ? norm(data[0] as object) : null;
     })
   );

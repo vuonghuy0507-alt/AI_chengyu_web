@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Các trang không cần đăng nhập
-const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/terms", "/privacy", "/reset-password"];
+const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/api/auth", "/terms", "/privacy", "/reset-password"];
 
 // Địa chỉ cũ -> địa chỉ chính mới (giữ nguyên đường dẫn và tham số)
 const OLD_HOSTS = ["ai-chengyu-web.vercel.app"];

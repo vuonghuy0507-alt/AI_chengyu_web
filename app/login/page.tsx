@@ -15,12 +15,12 @@ const COOLDOWN = 60;
 function AuthForm() {
   const params = useSearchParams();
   const { t, lang, setLang } = useLang();
-  const [mode, setMode] = useState<Mode>(params.get("mode") === "signup" ? "signup" : "login");
+  const [mode, setMode] = useState<Mode>(params.get("mode") === "signup" ? "signup" : params.get("mode") === "forgot" ? "forgot" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [agree, setAgree] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(params.get("expired") ? t("auth.linkExpiredLogin") : null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -72,6 +72,24 @@ function AuthForm() {
         window.location.href = next && next.startsWith("/") ? next : "/";
       } else if (mode === "signup") {
         if (!agree) throw new Error(t("auth.needAgree"));
+        // Tạo tài khoản phía server (không cần chờ email xác nhận), rồi đăng nhập luôn
+        const r = await fetch("/api/auth/signup", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email, password, name }),
+        });
+        const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        if (r.ok && j.ok) {
+          const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+          if (error) throw error;
+          window.location.href = "/";
+          return;
+        }
+        if (j.error === "EXISTS") throw new Error(t("auth.errExists"));
+        if (j.error === "WEAK_PASSWORD") throw new Error(t("auth.errPassword"));
+        if (j.error === "INVALID_EMAIL") throw new Error(t("auth.errEmail"));
+        if (j.error === "RATE") throw new Error(t("auth.errRate"));
+        // Dự phòng (máy chủ chưa có khóa quản trị): cách cũ của Supabase
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -87,8 +105,15 @@ function AuthForm() {
         }
       } else {
         // Quên mật khẩu: gửi email đặt lại (không chặn giao diện, có đếm ngược)
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/callback?next=/reset-password` });
-        if (error) throw error;
+        const r = await fetch("/api/auth/recover", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email, lang }),
+        });
+        const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        if (j.error === "RATE") throw new Error(t("auth.errRate"));
+        if (j.error === "INVALID_EMAIL") throw new Error(t("auth.errEmail"));
+        if (!r.ok) throw new Error(t("auth.errGeneric"));
         setInfo(t("auth.resetSent"));
         setCooldown(COOLDOWN);
       }
