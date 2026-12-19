@@ -80,3 +80,18 @@ export async function listRecords<T>(folder: string): Promise<T[]> {
   }
   return out;
 }
+
+/** Đọc / ghi file nhị phân (vd âm thanh mp3 đã tạo sẵn) trong kho riêng tư */
+export async function readBinary(path: string): Promise<Buffer | null> {
+  const admin = await ready().catch(() => null);
+  if (!admin) return null;
+  const { data, error } = await admin.storage.from(BUCKET).download(path);
+  if (error || !data) return null;
+  return Buffer.from(await data.arrayBuffer());
+}
+
+export async function writeBinary(path: string, buf: Buffer, contentType: string): Promise<void> {
+  const admin = await ready().catch(() => null);
+  if (!admin) return;
+  await admin.storage.from(BUCKET).upload(path, new Blob([new Uint8Array(buf)], { type: contentType }), { upsert: true, contentType });
+}

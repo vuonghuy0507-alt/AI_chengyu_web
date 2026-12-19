@@ -4,7 +4,7 @@ import nodemailer from "nodemailer";
 /** Gửi email qua Gmail của nhóm (App Password). Trả false nếu chưa cấu hình. */
 export async function sendGmail(opts: { to: string; subject: string; html: string; text?: string }): Promise<boolean> {
   const pass = process.env.GMAIL_APP_PASSWORD;
-  const user = process.env.GMAIL_USER || "chencaoyuan112007@gmail.com";
+  const user = process.env.GMAIL_USER || "chengyuzhiyang@gmail.com";
   if (!pass) return false;
   const tx = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass: pass.replace(/\s+/g, "") } });
   await tx.sendMail({ from: `"成语之洋 Chengyu Ocean" <${user}>`, ...opts });
