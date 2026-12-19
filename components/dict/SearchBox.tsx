@@ -30,7 +30,7 @@ export default function SearchBox({
   autoFocus?: boolean;
   compact?: boolean;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { toast, user } = useApp();
   const [q, setQ] = useState(initial);
   const [open, setOpen] = useState(false);
@@ -202,7 +202,7 @@ export default function SearchBox({
           <span className="font-han text-xl font-bold text-ink">{item.hanzi}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-deep">{item.pinyin}</span>
-            <span className="block truncate text-xs text-ink/75">{item.meaning_vn || ("meaning_cn" in item ? item.meaning_cn : "")}</span>
+            <span className={`block truncate text-xs text-ink/75 ${lang === "zh" ? "font-han" : ""}`}>{lang === "zh" ? ("meaning_cn" in item && item.meaning_cn) || item.meaning_vn : item.meaning_vn || ("meaning_cn" in item ? item.meaning_cn : "")}</span>
           </span>
           {hsk && <span className="rounded-sm border-2 border-black bg-buoy px-1.5 text-[10px] font-bold text-ink">{hsk}</span>}
           {ai && <span className="ai-badge rounded-sm px-2 py-0.5 text-[10px] font-bold"><Icon n="sparkles" /> AI</span>}

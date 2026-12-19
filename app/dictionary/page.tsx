@@ -12,7 +12,8 @@ import IdiomDetail from "@/components/dict/IdiomDetail";
 
 import { Icon } from "@/components/pixel/Pixel";
 function ResultGrid({ q, onOpen }: { q: string; onOpen: (i: IdiomLite) => void }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const zh = lang === "zh";
   const [items, setItems] = useState<IdiomLite[] | null>(null);
   useEffect(() => {
     setItems(null);
@@ -43,7 +44,7 @@ function ResultGrid({ q, onOpen }: { q: string; onOpen: (i: IdiomLite) => void }
                   {hsk && <span className="rounded-sm border-2 border-black bg-white px-2 py-0.5 text-[11px] font-bold text-ink">{hsk}</span>}
                 </div>
                 <p className="mt-1 font-semibold text-deep">{it.pinyin}</p>
-                <p className="mt-2 line-clamp-2 text-sm text-ink/80">{it.meaning_vn || it.meaning_cn}</p>
+                <p className={`mt-2 line-clamp-2 text-sm text-ink/80 ${zh ? "font-han" : ""}`}>{zh ? it.meaning_cn || it.meaning_vn : it.meaning_vn || it.meaning_cn}</p>
                 <span className="absolute bottom-3 right-4 text-ink opacity-0 group-hover:opacity-100"><Icon n="arrowLeft" className="rotate-180" /></span>
               </button>
             );
