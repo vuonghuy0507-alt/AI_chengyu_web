@@ -12,7 +12,7 @@ import { createAdminClient } from "./supabase/admin";
  * Mỗi lần có phản hồi: lưu bản ghi -> dựng lại toàn bộ file -> lưu bản mới nhất vào kho -> gửi email kèm file.
  * Gửi mail qua Gmail (App Password) — cần biến môi trường GMAIL_APP_PASSWORD trên Vercel.
  */
-export const REPORT_TO = process.env.FEEDBACK_EMAIL_TO || "chengyuzhiyang@gmail.com";
+export const REPORT_TO = process.env.FEEDBACK_EMAIL_TO || "chencaoyuan112007@gmail.com";
 
 export interface SurveyRecord {
   created_at: string;
@@ -126,7 +126,7 @@ async function keepLatest(name: string, buf: Buffer) {
 
 async function mail(subject: string, html: string, filename: string, buf: Buffer): Promise<boolean> {
   const pass = process.env.GMAIL_APP_PASSWORD;
-  const user = process.env.GMAIL_USER || "chengyuzhiyang@gmail.com";
+  const user = process.env.GMAIL_USER || "chencaoyuan112007@gmail.com";
   if (!pass) {
     console.warn("[reports] chưa có GMAIL_APP_PASSWORD -> bỏ qua gửi email (dữ liệu vẫn được lưu)");
     return false;
