@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLang } from "@/lib/i18n";
-import { api, copyText, speak } from "@/lib/client";
+import { api, copyText } from "@/lib/client";
 import { hskLabel } from "@/lib/types";
 import { countHan, ESSAY_LIMIT, type EssayResult, type EssaySpan, type EssayUpgrade, type ExprItem } from "@/lib/polish";
 import { useApp } from "@/components/AppProvider";
@@ -14,6 +14,7 @@ import CryingFisher from "@/components/polish/CryingFisher";
 
 import { Icon, Sprite } from "@/components/pixel/Pixel";
 import SaveToDeck from "@/components/SaveToDeck";
+import SpeakButton from "@/components/SpeakButton";
 type Mode = "expr" | "essay";
 const minWait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -64,7 +65,7 @@ function ExprCard({ it }: { it: ExprItem }) {
             {hsk && <span className="rounded-sm bg-sea-100 px-2.5 py-0.5 font-bold text-sea-700 border-2 border-black">{hsk}</span>}
           </div>
         </div>
-        <button onClick={() => speak(it.hanzi)} className="nb-press rounded-sm bg-white p-2.5 text-lg shadow border-2 border-black" aria-label="Nghe"><Icon n="volume" /></button>
+        <SpeakButton text={it.hanzi} className="nb-press rounded-sm bg-white p-2.5 text-lg shadow border-2 border-black" />
       </div>
       {lang !== "zh" && <p className="relative mt-3 text-sea-900">{it.meaning_vn || "—"}</p>}
       {it.cn_explain && (

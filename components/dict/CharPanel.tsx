@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import type HanziWriterType from "hanzi-writer";
 import { useLang } from "@/lib/i18n";
-import { speak } from "@/lib/client";
 import type { CharInfo } from "@/lib/types";
 import { Bubbles } from "../Decor";
 
 import { Icon } from "@/components/pixel/Pixel";
+import SpeakButton from "@/components/SpeakButton";
 interface CharData {
   strokes: string[];
 }
@@ -131,7 +131,7 @@ export default function CharPanel({ chars, meanings }: { chars: CharInfo[]; mean
           <dt className="text-sea-700">Pinyin</dt>
           <dd className="flex items-center gap-2 font-bold text-sea-900">
             {cur.pinyin}
-            <button onClick={() => speak(cur.char)} aria-label="Nghe"><Icon n="volume" /></button>
+            <SpeakButton text={cur.char} />
           </dd>
         </div>
         {!zh && <div className="flex items-center justify-between rounded-sm bg-amber-50 px-3 py-2 border-2 border-black">

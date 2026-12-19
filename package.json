@@ -4,10 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start"
+    "build": "node scripts/prepare-tts.mjs && next build",
+    "start": "next start",
+    "tts:prepare": "node scripts/prepare-tts.mjs"
   },
   "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@fontsource/be-vietnam-pro": "5.3.1",
     "@fontsource/noto-sans-sc": "^5.3.2",
     "@fontsource/noto-serif-sc": "5.3.2",
@@ -29,7 +31,8 @@
     "pinyin-pro": "3.29.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "server-only": "0.0.1"
+    "server-only": "0.0.1",
+    "sherpa-onnx-node": "^2.0.4"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.3",
@@ -38,7 +41,9 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "tailwindcss": "4.3.3",
-    "typescript": "5.9.3"
+    "tar-stream": "^3.3.0",
+    "typescript": "5.9.3",
+    "unbzip2-stream": "^1.4.3"
   },
   "engines": {
     "node": ">=20.9.0"

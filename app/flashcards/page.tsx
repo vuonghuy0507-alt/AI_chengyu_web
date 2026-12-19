@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLang, type DictKey } from "@/lib/i18n";
-import { api, copyText, lsGet, lsSet, speak } from "@/lib/client";
+import { api, copyText, lsGet, lsSet } from "@/lib/client";
 import { downloadCardPng } from "@/lib/cardImage";
 import { hskLabel, splitPipe, type Idiom } from "@/lib/types";
 import { useApp } from "@/components/AppProvider";
@@ -11,6 +11,7 @@ import SaveToDeck, { deckName, type DeckInfo } from "@/components/SaveToDeck";
 
 import { Icon } from "@/components/pixel/Pixel";
 import Portal from "@/components/Portal";
+import SpeakButton from "@/components/SpeakButton";
 type Item = Idiom & { hanviet: string };
 type Field = "hanzi" | "pinyin" | "hanviet" | "meaning_vn" | "meaning_cn" | "example" | "story";
 interface Custom {
@@ -393,7 +394,7 @@ export default function FlashcardsPage() {
   const Actions = ({ i }: { i: Item }) => (
     <div className="mt-3 flex flex-wrap justify-center gap-1.5">
       <button onClick={() => setEditing(i)} className={`${btn} bg-primary`}><Icon n="palette" /> {t("f.custom")}</button>
-      <button onClick={() => speak(i.hanzi)} className={`${btn} bg-coral`} aria-label={t("d.listen")}><Icon n="volume" /></button>
+      <SpeakButton text={i.hanzi} className={`${btn} bg-coral`} />
       <button onClick={async () => { if (await copyText(textOf(i))) toast(t("toast.copied")); }} className={`${btn} bg-white`}><Icon n="copy" /> {t("f.copy")}</button>
       <button onClick={() => downloadCardPng({ hanzi: i.hanzi, pinyin: i.pinyin, hanviet: zh ? "" : i.hanviet, meaning: (zh ? i.meaning_cn : i.meaning_vn) || i.meaning_cn || i.meaning_vn || "", example: splitPipe(i.example_hanzi)[0], hsk: hskLabel(i.hsk_level) }, `flashcard-${i.hanzi}.png`)} className={`${btn} bg-white`}><Icon n="download" /> {t("f.download")}</button>
       {owned ? (

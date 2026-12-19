@@ -2,10 +2,10 @@
 
 import { motion } from "framer-motion";
 import { useLang } from "@/lib/i18n";
-import { speak } from "@/lib/client";
 import { hskLabel } from "@/lib/types";
 
 import { Icon } from "@/components/pixel/Pixel";
+import SpeakButton from "@/components/SpeakButton";
 export interface DailyData {
   idiom: { id: string; hanzi: string; pinyin: string; meaning_vn: string; meaning_cn?: string; hsk_level: string | number | null };
   hanviet: string;
@@ -36,7 +36,7 @@ export default function FishCard({ data, compact = false }: { data: DailyData; c
             <p className="text-[11px] font-black uppercase tracking-[0.3em] text-amber-700">{t("home.today")}</p>
             <div className="mt-1 flex items-center gap-2">
               <p className={`font-han font-black tracking-[0.18em] text-ink ${compact ? "text-4xl" : "text-4xl sm:text-6xl"}`}>{data.idiom.hanzi}</p>
-              <button onClick={() => speak(data.idiom.hanzi)} className="nb-press grid h-11 w-11 place-items-center rounded-sm border-2 border-black bg-coral text-lg text-ink shadow-[3px_3px_0_#000]" aria-label={t("d.listen")}><Icon n="volume" /></button>
+              <SpeakButton text={data.idiom.hanzi} className="nb-press grid h-11 w-11 place-items-center rounded-sm border-2 border-black bg-coral text-lg text-ink shadow-[3px_3px_0_#000]" />
             </div>
             <p className="mt-1 text-lg font-bold text-deep">{data.idiom.pinyin}</p>
             <div className="mt-1 flex flex-wrap justify-center gap-2 text-xs">

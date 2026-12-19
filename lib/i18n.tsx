@@ -149,6 +149,8 @@ const dict = {
   "fl2.saved": { vi: "Đã lưu", zh: "已收藏" },
   "fl2.manageDecks": { vi: "Chọn bộ thẻ chứa thành ngữ này", zh: "管理所属卡组" },
   "home.dailyNote": { vi: "Đổi mới mỗi ngày", zh: "每日更新" },
+  "voice.female": { vi: "Giọng nữ", zh: "女声" },
+  "voice.male": { vi: "Giọng nam", zh: "男声" },
   "ex.selectAll": { vi: "Chọn toàn bộ", zh: "全选" },
   "ex.clearAll": { vi: "Bỏ chọn", zh: "取消全选" },
   "ex.deck": { vi: "Bộ thẻ:", zh: "卡组：" },

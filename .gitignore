@@ -40,3 +40,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 !.env.example
+# mô hình giọng đọc (tải khi build)
+/tts-model/

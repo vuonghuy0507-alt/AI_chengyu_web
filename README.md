@@ -76,6 +76,8 @@ scripts/        seed / dịch dữ liệu (cột meaning_vi, story_vi). Web tự
   - `GMAIL_APP_PASSWORD`: App Password 16 ký tự **của chính Gmail gửi**.
   - `GMAIL_USER`: Gmail gửi (phải khớp với App Password ở trên). Mặc định trong code: `chencaoyuan112007@gmail.com`.
   - `FEEDBACK_EMAIL_TO` (tuỳ chọn): Gmail nhận ý kiến / báo lỗi. Mặc định: `chencaoyuan112007@gmail.com`.
-- **Phát âm Azure Speech (gói F0 miễn phí)**: `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` (vd `southeastasia`), `AZURE_TTS_VOICE` (giọng mặc định, vd `zh-CN-XiaoxiaoNeural`).
-  - API: `GET /api/tts?text=&voice=&rate=normal|slow` — mỗi câu chỉ tạo 1 lần, mp3 lưu ở Storage `app-data/tts/...`.
-  - Trang nghe thử: `/audio-lab` (không có trên thanh công cụ).
+- **Phát âm (giọng nữ / nam)**: mô hình mã nguồn mở **Kokoro v1.1** (Apache 2.0) chạy ngay trên máy chủ của web qua `sherpa-onnx-node` — KHÔNG cần tài khoản/khóa dịch vụ.
+  - Giọng nữ = `zf_047` (sid 30), giọng nam = `zm_066` (sid 90).
+  - `npm run build` tự chạy `scripts/prepare-tts.mjs`: tải mô hình int8 từ GitHub (k2-fsa/sherpa-onnx) vào `tts-model/` (không đưa vào git), giữ 2 giọng, ghép `tts/lexicon-idioms.txt` (cách đọc ~11.5k thành ngữ lấy từ cột pinyin của kho).
+  - API: `GET /api/tts?text=&voice=female|male` — mỗi câu chỉ tạo 1 lần, mp3 lưu ở Storage `app-data/tts/kokoro/...`.
+  - Nút phát âm: `components/SpeakButton.tsx` (rê chuột hiện chọn giọng nữ/nam; lỗi thì quay về giọng trình duyệt).

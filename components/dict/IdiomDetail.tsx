@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLang } from "@/lib/i18n";
-import { api, copyText, speak } from "@/lib/client";
+import { api, copyText } from "@/lib/client";
 import { hskLabel, parseBreakdown, splitList, splitPipe, type CharInfo, type Idiom } from "@/lib/types";
 import { useApp } from "../AppProvider";
 import { Shell, Starfish } from "../Decor";
@@ -12,6 +12,7 @@ import { pinyin } from "pinyin-pro";
 import { Icon, type IconName } from "@/components/pixel/Pixel";
 import { downloadCardPng } from "@/lib/cardImage";
 import SaveToDeck from "@/components/SaveToDeck";
+import SpeakButton from "@/components/SpeakButton";
 interface Example {
   zh: string;
   py: string;
@@ -227,7 +228,7 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <button onClick={() => speak(i.hanzi)} title={t("d.listen")} className="nb-press grid h-11 w-11 place-items-center rounded-sm border-3 border-black bg-coral text-xl text-ink shadow-[3px_3px_0_#000]"><Icon n="volume" /></button>
+              <SpeakButton text={i.hanzi} className="nb-press grid h-11 w-11 place-items-center rounded-sm border-3 border-black bg-coral text-xl text-ink shadow-[3px_3px_0_#000]" />
             </div>
           </div>
           <p className={`relative mt-4 text-lg text-sea-900 ${zh ? "font-han" : ""}`}>{mainMeaning || <span className="skeleton inline-block h-5 w-64 rounded" />}</p>
@@ -324,7 +325,7 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
                         {/* UI tiếng Trung: không lặp bản dịch tiếng Việt */}
                         {e.vi && !zh && <p className="mt-1 text-sm italic text-ink/80">→ {e.vi}</p>}
                       </div>
-                      <button onClick={() => speak(e.zh.split(" — ")[0])} className="nb-press grid h-9 w-9 shrink-0 place-items-center rounded-sm border-2 border-black bg-buoy text-ink shadow-[2px_2px_0_#000]" aria-label={t("d.listen")}><Icon n="volume" /></button>
+                      <SpeakButton text={e.zh.split(" — ")[0]} className="nb-press grid h-9 w-9 shrink-0 place-items-center rounded-sm border-2 border-black bg-buoy text-ink shadow-[2px_2px_0_#000]" />
                     </div>
                   </li>
                 ))}

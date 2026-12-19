@@ -1,58 +1,73 @@
 import "server-only";
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
+import { Mp3Encoder } from "@breezystack/lamejs";
 import { readBinary, writeBinary } from "@/lib/store";
-import { TTS_VOICES, type VoiceId } from "@/lib/ttsVoices";
-
-export { TTS_VOICES, type VoiceId };
 
 /**
- * Đọc tiếng Trung bằng Azure Speech (gói miễn phí F0: 0,5 triệu ký tự/tháng).
- * - Gọi REST API chính thức: https://{region}.tts.speech.microsoft.com/cognitiveservices/v1
- * - Mỗi (giọng, tốc độ, câu) chỉ tạo 1 lần rồi lưu mp3 vào Supabase Storage -> lần sau không tốn ký tự.
- * Biến môi trường: AZURE_SPEECH_KEY, AZURE_SPEECH_REGION (vd southeastasia), AZURE_TTS_VOICE (giọng mặc định).
+ * Giọng đọc tiếng Trung chạy NGAY TRÊN MÁY CHỦ của web — mô hình mã nguồn mở Kokoro v1.1 (Apache 2.0)
+ * qua sherpa-onnx, không cần tài khoản/khóa dịch vụ nào.
+ * - 2 giọng nhóm đã chọn: nữ = zf_047 (sid 30), nam = zm_066 (sid 90).
+ * - Mỗi (giọng, câu) chỉ tạo 1 lần, mp3 lưu ở Supabase Storage app-data/tts/kokoro/... -> lần sau phát ngay.
+ * - Mô hình được chuẩn bị lúc build bởi scripts/prepare-tts.mjs (thư mục tts-model/).
  */
+export const VOICES = { female: 30, male: 90 } as const;
+export type Voice = keyof typeof VOICES;
 
-export const RATES = { normal: "0%", slow: "-25%" } as const;
-export type RateKey = keyof typeof RATES;
+const MODEL_DIR = path.join(process.cwd(), "tts-model");
+type Tts = { generate(o: { text: string; sid: number; speed: number }): { samples: Float32Array; sampleRate: number } };
+const g = globalThis as unknown as { __kokoro?: Tts | null };
 
-export function hasAzure() {
-  return !!(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION);
-}
-export function defaultVoice(): VoiceId {
-  const v = process.env.AZURE_TTS_VOICE;
-  return (TTS_VOICES.find((x) => x.id === v)?.id || "zh-CN-XiaoxiaoNeural") as VoiceId;
-}
-export function isVoice(v: string): v is VoiceId {
-  return TTS_VOICES.some((x) => x.id === v);
+export function hasLocalTts() {
+  return fs.existsSync(path.join(MODEL_DIR, "model.int8.onnx")) && fs.existsSync(path.join(MODEL_DIR, "voices.bin.gz"));
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
-
-async function azure(text: string, voice: VoiceId, rate: RateKey): Promise<Buffer> {
-  const region = process.env.AZURE_SPEECH_REGION!.trim();
-  const ssml = `<speak version='1.0' xml:lang='zh-CN'><voice xml:lang='zh-CN' name='${voice}'><prosody rate='${RATES[rate]}'>${esc(text)}</prosody></voice></speak>`;
-  const r = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-    method: "POST",
-    headers: {
-      "Ocp-Apim-Subscription-Key": process.env.AZURE_SPEECH_KEY!.trim(),
-      "Content-Type": "application/ssml+xml",
-      "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
-      "User-Agent": "chengyu-ocean",
+function engine(): Tts {
+  if (g.__kokoro) return g.__kokoro;
+  // giải nén file giọng ra /tmp (thư mục ghi được duy nhất trên Vercel)
+  const voices = path.join("/tmp", "kokoro-voices.bin");
+  if (!fs.existsSync(voices)) fs.writeFileSync(voices, zlib.gunzipSync(fs.readFileSync(path.join(MODEL_DIR, "voices.bin.gz"))));
+  const req = createRequire(import.meta.url);
+  const sherpa = req("sherpa-onnx-node") as { OfflineTts: new (cfg: unknown) => Tts };
+  const m = (f: string) => path.join(MODEL_DIR, f);
+  g.__kokoro = new sherpa.OfflineTts({
+    model: {
+      kokoro: { model: m("model.int8.onnx"), voices, tokens: m("tokens.txt"), lexicon: m("lexicon.txt") },
+      numThreads: 2,
+      debug: false,
+      provider: "cpu",
     },
-    body: ssml,
+    maxNumSentences: 1,
+    ruleFsts: [m("phone-zh.fst"), m("date-zh.fst"), m("number-zh.fst")].join(","),
   });
-  if (!r.ok) throw new Error(`Azure TTS ${r.status}: ${(await r.text().catch(() => "")).slice(0, 200)}`);
-  return Buffer.from(await r.arrayBuffer());
+  return g.__kokoro;
+}
+
+function toMp3(samples: Float32Array, sampleRate: number): Buffer {
+  const enc = new Mp3Encoder(1, sampleRate, 48);
+  const pcm = new Int16Array(samples.length);
+  for (let i = 0; i < samples.length; i++) pcm[i] = Math.max(-32768, Math.min(32767, Math.round(samples[i] * 32767)));
+  const out: Buffer[] = [];
+  for (let i = 0; i < pcm.length; i += 1152) {
+    const b = enc.encodeBuffer(pcm.subarray(i, i + 1152));
+    if (b.length) out.push(Buffer.from(b));
+  }
+  out.push(Buffer.from(enc.flush()));
+  return Buffer.concat(out);
 }
 
 /** Lấy mp3 (ưu tiên bản đã lưu), tạo mới nếu chưa có */
-export async function speech(text: string, voice: VoiceId, rate: RateKey): Promise<{ audio: Buffer; cached: boolean }> {
+export async function speech(text: string, voice: Voice): Promise<{ audio: Buffer; cached: boolean }> {
   const clean = text.replace(/\s+/g, " ").trim();
   const key = createHash("sha1").update(clean).digest("hex");
-  const path = `tts/${voice}/${rate}/${key}.mp3`;
-  const hit = await readBinary(path);
+  const file = `tts/kokoro/${voice}/${key}.mp3`;
+  const hit = await readBinary(file);
   if (hit && hit.length > 0) return { audio: hit, cached: true };
-  const audio = await azure(clean, voice, rate);
-  await writeBinary(path, audio, "audio/mpeg").catch(() => {});
+  const a = engine().generate({ text: clean, sid: VOICES[voice], speed: 0.95 });
+  const audio = toMp3(a.samples, a.sampleRate);
+  await writeBinary(file, audio, "audio/mpeg").catch(() => {});
   return { audio, cached: false };
 }
