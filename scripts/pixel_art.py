@@ -19,6 +19,7 @@ PAL = {
     "l": "#DCE3EA", "d": "#9AA5B1", "D": "#5B6B7B", "n": "#1B2A4A",
     "u": "#6FA8DC", "U": "#3E6FB0", "v": "#9C27B0", "V": "#D6A2E8", "z": "#7B4FD1",
     "a": "#E8D3A8", "A": "#C9AE7C",
+    "H": "#FFE89A", "F": "#FFF6C8", "W": "#EEF2F6",
 }
 
 class Cv:
@@ -116,6 +117,7 @@ S["fishPink"] = fish("p", "P", "V")
 S["fishGreen"] = fish("g", "G", "y")
 S["clownfish"] = fish("o", "O", "o", stripes=[5, 10])
 S["tang"] = fish("U", "B", "y")
+S["carpGold"] = fish("Y", "O", "r")          # cá chép vàng may mắn (huyền thoại)
 
 # ---------- cá nóc ----------
 c = Cv(16, 15)
@@ -337,47 +339,118 @@ S["lighthouse"] = c
 
 # ---------- ngư dân + thuyền (cảnh câu chính, quay phải) ----------
 def fisherman_boat():
-    c = Cv(64, 44)
-    c.oy = 4
-    # thuyền
-    c.poly([(2, 26), (62, 26), (58, 36), (52, 39), (12, 39), (6, 36)], "q")
-    for y in (29, 32, 35):
-        c.line(5, y, 59, y, "x")
-    c.rect(1, 24, 63, 26, "t")                             # mạn
-    c.rect(8, 21, 13, 24, "x"); c.rect(50, 21, 55, 24, "x")   # cọc mũi/lái
-    # phao cứu sinh trên mạn
-    c.ell(44, 31.5, 4.4, 4.4, "w"); c.ell(44, 31.5, 2.1, 2.1, None)
-    for (x, y) in [(41, 28), (47, 28), (41, 35), (47, 35), (40, 29), (48, 29), (40, 34), (48, 34)]:
-        c.px(x, y, "r")
-    c.recolor(None, "q", (42, 29, 46, 34)) if False else None
-    # thùng cá
-    c.rect(34, 18, 40, 24, "d"); c.rect(34, 18, 40, 18, "l")
-    c.poly([(35, 17), (37, 13), (38, 17)], "u"); c.poly([(38, 17), (40, 14), (41, 17)], "U")
-    # cột đèn lồng
-    c.rect(55, 5, 56, 23, "t"); c.rect(55, 5, 60, 6, "t")
-    c.rect(58, 7, 62, 13, "n"); c.rect(59, 8, 61, 12, "y"); c.rect(58, 14, 62, 14, "n")
-    # ngư dân (ngồi, quay phải)
-    c.rect(20, 18, 31, 23, "n")                            # quần
-    c.rect(29, 21, 34, 23, "n"); c.rect(33, 22, 35, 24, "T")  # chân + giày
-    c.poly([(18, 18), (19, 10), (28, 9), (30, 18)], "w")    # áo trắng
-    c.poly([(18, 18), (19, 10), (22, 9), (23, 18)], "t")    # gile nâu
-    c.poly([(25, 9), (28, 9), (29.5, 18), (26, 18)], "t")
-    c.rect(27, 11, 33, 13, "w"); c.rect(33, 10, 35, 13, "s")  # tay đưa ra cầm cần
-    # đầu
-    c.ell(25, 4.5, 5.6, 5.4, "s")
-    c.rect(19, 1, 21, 7, "d"); c.rect(20, 0, 23, 1, "d")     # tóc bạc
-    c.px(24, 3, "k"); c.px(25, 2, "k"); c.px(26, 3, "k")     # mắt cười ^ ^
-    c.px(28, 3, "k"); c.px(29, 2, "k"); c.px(30, 3, "k") if False else c.px(29, 3, "k")
-    c.px(23, 5, "h"); c.px(29, 5, "h")                      # má hồng
-    c.rect(25, 5, 28, 6, "R"); c.rect(26, 6, 27, 6, "p")    # miệng cười há
-    c.rect(22, 7, 29, 9, "w"); c.rect(25, 5, 28, 6, "R")    # râu bạc
-    c.px(30, 4, "s")                                        # mũi
-    # nón rơm
-    c.rect(15, -1, 35, 0, "M"); c.rect(19, -4, 31, -1, "M")
-    c.rect(19, -2, 31, -2, "t")                             # dải nón
-    c.rect(21, -4, 23, -4, "m")
+    c = Cv(96, 66)
+    # ===== phía sau: cột cờ (đuôi thuyền, trái) =====
+    c.rect(11, 9, 12, 44, "t"); c.rect(11, 9, 11, 44, "x")
+    c.ell(11.5, 7.5, 1.8, 1.8, "y")
+    c.poly([(13, 10), (30, 12), (26, 15.5), (30, 19.5), (13, 21)], "r")     # cờ đuôi én
+    c.poly([(13, 17), (28, 18.5), (30, 19.5), (13, 21)], "R")               # bóng cờ
+    c.rect(18, 13, 19, 18, "w"); c.rect(16, 15, 21, 16, "w")                # chữ thập trắng
+    # ===== cột đèn lồng (mũi, phải) =====
+    c.rect(81, 12, 82, 44, "t"); c.rect(81, 12, 81, 44, "x")
+    c.rect(81, 12, 90, 13, "t")                                             # tay đỡ
+    c.rect(88, 14, 88, 15, "n")                                             # móc
+    c.rect(85, 16, 91, 17, "n")                                             # nắp đèn
+    c.rect(86, 15, 90, 15, "n")
+    c.rect(85, 18, 91, 26, "n")                                             # khung
+    c.rect(86, 19, 90, 25, "y"); c.rect(87, 20, 89, 23, "F")                # kính đèn sáng
+    c.rect(86, 25, 90, 25, "Y")
+    c.rect(85, 27, 91, 28, "n")
+    # ===== ngư dân (sau mạn thuyền) =====
+    # thân: áo kem + gile nâu
+    c.poly([(30, 46), (31, 35), (35, 31), (47, 31), (51, 35), (52, 46)], "e")
+    c.poly([(30, 46), (31, 35), (35, 31), (38, 31), (39, 46)], "t")          # vạt gile trái
+    c.poly([(45, 31), (47, 31), (51, 35), (52, 46), (46, 46)], "t")          # vạt gile phải
+    c.line(31, 36, 31, 46, "T"); c.line(51, 36, 51, 46, "T")
+    c.px(42, 37, "T"); c.px(42, 40, "T")                                    # cúc áo
+    # tay phải đưa ra trước cầm cần
+    c.poly([(46, 33), (53, 35), (58, 37), (57, 41), (51, 40), (45, 38)], "e")
+    c.ell(58.5, 38.5, 3, 2.6, "s"); c.px(58, 37, "S"); c.px(59, 40, "S")
+    # tay trái vòng lên giữ cần
+    c.poly([(36, 35), (42, 39), (50, 39), (50, 42), (41, 42), (35, 39)], "e")
+    c.ell(51.5, 40.5, 2.6, 2.3, "s"); c.px(52, 42, "S")
+    # tóc bạc phía sau + đầu
+    c.ell(41, 19, 9.2, 6, "l")
+    c.ell(41, 21, 8.6, 8.4, "s")
+    c.rect(32, 16, 34, 24, "l"); c.rect(48, 16, 50, 23, "l")              # tóc mai bạc
+    c.px(33, 25, "l"); c.px(49, 24, "l")
+    c.ell(33.5, 21.5, 1.4, 2, "s"); c.px(33, 21, "S")                       # tai
+    # râu bạc rậm
+    c.poly([(34, 23), (37, 26), (45, 26), (48, 23), (49, 27), (46, 32), (41, 34), (36, 32), (33, 27)], "w")
+    c.poly([(36, 31), (41, 33.5), (46, 31), (44, 33), (41, 34), (38, 33)], "W")
+    c.rect(37, 23, 45, 24, "w")                                             # ria mép
+    c.px(37, 24, "W"); c.px(45, 24, "W")
+    # miệng cười há
+    c.poly([(38.5, 25), (44.5, 25), (43.5, 28.6), (39.5, 28.6)], "R")
+    c.rect(40, 27, 43, 28, "p")
+    c.rect(39, 25, 44, 25, "w")                                             # răng
+    # mắt cười ^ ^ + lông mày + má hồng + mũi
+    for ex in (37, 45):
+        c.px(ex - 1, 20, "k"); c.px(ex, 19, "k"); c.px(ex + 1, 20, "k")
+        c.rect(ex - 1, 17, ex + 1, 17, "W")
+    c.rect(34, 21, 35, 22, "h"); c.rect(47, 21, 48, 22, "h")
+    c.rect(40, 20, 42, 22, "S"); c.px(41, 20, "s")
+    # ===== nón rơm =====
+    c.ell(41, 12.5, 17.5, 3.6, "y")                                         # vành nón
+    c.ell(41, 13.4, 17.5, 2.6, "Y")
+    c.ell(41, 12.0, 17.0, 2.4, "y")
+    c.rect(26, 12, 26, 12, "H"); c.rect(29, 11, 33, 11, "H")
+    c.poly([(31, 11), (32, 4), (35, 1), (47, 1), (50, 4), (51, 11)], "y")  # chóp nón
+    c.poly([(45, 1), (47, 1), (50, 4), (51, 11), (48, 11)], "Y")
+    c.rect(34, 2, 38, 3, "H")                                               # ánh sáng
+    c.rect(31, 8, 51, 10, "r"); c.rect(31, 10, 51, 10, "R")                 # dải nón đỏ
+    for x in range(34, 50, 4):                                              # vân rơm
+        c.px(x, 5, "Y"); c.px(x + 2, 6, "Y")
+    # ===== thùng gỗ đựng cá =====
+    c.poly([(63, 33), (76, 33), (75, 44), (64, 44)], "x")
+    c.rect(63, 33, 76, 34, "q")
+    c.rect(64, 37, 75, 37, "T"); c.rect(64, 41, 75, 41, "T")
+    for x in (67, 71):
+        c.line(x, 35, x, 44, "t")
+    # cá thò đầu khỏi thùng (đầu chúc xuống, đuôi vểnh lên)
+    c.poly([(65, 34), (66, 28), (68, 26), (70, 28), (70, 34)], "u")
+    c.poly([(66, 28), (64, 24), (68, 26), (72, 24), (70, 28)], "U")        # đuôi xòe
+    c.rect(66, 31, 69, 33, "l")
+    c.poly([(70, 34), (71, 29), (73, 27), (75, 29), (75, 34)], "l")
+    c.poly([(71, 29), (70, 25.5), (73, 27), (76, 25.5), (75, 29)], "u")
+    c.px(73, 32, "U"); c.px(68, 32, "U")
+    # ===== thân thuyền =====
+    c.poly([(3, 44), (93, 44), (89, 52), (82, 59), (15, 59), (8, 52)], "q")
+    for y, col in ((47, "x"), (50, "x"), (53, "x"), (56, "x")):
+        c.line(5, y, 91, y, col)
+    for y in range(55, 60):                                                 # bóng đáy
+        for x in range(96):
+            if c.g[y][x] in ("q", "x"):
+                c.g[y][x] = "t" if y < 58 else "T"
+    for x0 in (24, 48, 72):                                                 # đinh ván
+        c.px(x0, 48, "T"); c.px(x0 + 10, 51, "T"); c.px(x0 + 4, 54, "T")
+    c.rect(2, 41, 94, 43, "t"); c.rect(2, 41, 94, 41, "x")                  # mạn thuyền
+    c.poly([(1, 34), (6, 34), (9, 44), (3, 44)], "t"); c.rect(1, 33, 6, 34, "x")    # đuôi vểnh
+    c.poly([(89, 33), (95, 32), (94, 44), (88, 44)], "t"); c.rect(89, 31, 95, 32, "x")  # mũi vểnh
+    # cuộn dây thừng treo mạn
+    c.rect(19, 44, 20, 45, "T")
+    for (cx, cy, r) in ((19.5, 50.5, 5.4), (19.5, 50.5, 3.4)):
+        for y in range(c.h):
+            for x in range(c.w):
+                d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
+                if r - 1.6 <= d <= r:
+                    c.g[y][x] = "M" if (x + 2 * y) % 4 else "m"
+                elif r < d <= r + 0.6:
+                    c.g[y][x] = "T"
+    # phao cứu sinh cam - trắng (vòng tròn, có lỗ ở giữa)
+    import math as _m
+    for y in range(c.h):
+        for x in range(c.w):
+            d = ((x - 44) ** 2 + (y - 50.5) ** 2) ** 0.5
+            if 2.6 <= d <= 6.4:
+                ang = (_m.degrees(_m.atan2(y - 50.5, x - 44)) + 360) % 360
+                c.g[y][x] = "w" if any(abs(ang - a) < 16 or abs(ang - a) > 344 for a in (45, 135, 225, 315)) else "o"
+            elif 6.4 < d <= 6.9 and y > 50.5:
+                c.g[y][x] = "O"
+    c.rect(43, 43, 45, 44, "a")                                             # dây buộc phao
     c.outline()
     return c
+
 S["fisherBoat"] = fisherman_boat()
 
 # ---------- ngư dân khóc (bán thân, cho trạng thái rỗng) ----------

@@ -7,11 +7,11 @@ import { SpriteG } from "../pixel/Pixel";
 export type Pose = "idle" | "cast" | "wait" | "bite" | "reel" | "hold";
 
 /* Hệ tọa độ giữ như cũ: viewBox 900x520, mặt nước ở y = 400.
-   Ngư dân + thuyền là một sprite pixel (64x44 ô), mỗi ô = 7 đơn vị. */
-const PX = 7;
-const BOAT = { x: 176, y: 148 };
-const HAND = { x: BOAT.x + 34.5 * PX, y: BOAT.y + 15 * PX };
-const ROD_LEN = 250;
+   Ngư dân + thuyền là một sprite pixel (96x66 ô), mỗi ô = 6 đơn vị; mép nước ở hàng 55 của sprite. */
+const PX = 6;
+const BOAT = { x: 120, y: 400 - 55 * PX };
+const HAND = { x: BOAT.x + 58 * PX, y: BOAT.y + 38 * PX };
+const ROD_LEN = 260;
 const ROD_BASE_ANGLE = (-52 * Math.PI) / 180; // cần hướng lên phải
 const BOBBER = { x: 760, y: 402 };
 
@@ -68,7 +68,7 @@ export default function FishingStage({ pose, className = "", showHooked = false 
         transition={{ duration: 3, repeat: Infinity, ease: (t) => Math.floor(t * 6) / 6 }}
       >
         {/* bóng thuyền dưới nước */}
-        <rect x={BOAT.x + 4 * PX} y={404} width={56 * PX} height={PX * 1.5} fill="#0B3D91" opacity=".45" />
+        <rect x={BOAT.x + 10 * PX} y={404} width={76 * PX} height={PX * 1.5} fill="#0B3D91" opacity=".45" />
         <Fisherman />
         {/* cần câu: viền đen + thân nâu */}
         <motion.line x1={buttX} y1={buttY} x2={tipX} y2={tipY} stroke="#000" strokeWidth="13" strokeLinecap="square" />

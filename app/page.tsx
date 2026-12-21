@@ -7,12 +7,13 @@ import { api, lsGet, lsSet, todayKey } from "@/lib/client";
 import { playSound } from "@/lib/sound";
 import { hskLabel } from "@/lib/types";
 import { useApp } from "@/components/AppProvider";
-import FishingStage, { type Pose } from "@/components/ocean/FishingStage";
+import FishingGame from "@/components/fishing/FishingGame";
+import type { Species } from "@/components/fishing/engine";
 import FishCard, { type DailyData } from "@/components/home/FishCard";
 import SearchBox from "@/components/dict/SearchBox";
 
 import { Icon, type IconName } from "@/components/pixel/Pixel";
-type Phase = "boot" | "idle" | "fishing" | "caught" | "wave" | "sailing" | "learn";
+type Phase = "boot" | "idle" | "caught" | "wave" | "learn";
 interface DailyStore {
   date: string;
   data: DailyData | null;
@@ -65,17 +66,8 @@ export default function Home() {
   const zh = lang === "zh";
   const { user, userLoaded, navigate, streak, toast } = useApp();
   const [phase, setPhase] = useState<Phase>("boot");
-  const [pose, setPose] = useState<Pose>("idle");
-  const [bite, setBite] = useState(false);
-  // desktop (≥1024px): cảnh lệch phải, nội dung bên trái
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const upd = () => setWide(mq.matches);
-    upd();
-    mq.addEventListener("change", upd);
-    return () => mq.removeEventListener("change", upd);
-  }, []);
+  // chơi tự do (đã nhận thông điệp hôm nay, chỉ câu cho vui / phá kỷ lục)
+  const [freePlay, setFreePlay] = useState(false);
   const [daily, setDaily] = useState<DailyData | null>(null);
   const [cards, setCards] = useState<Card[] | null>(null);
   const running = useRef(false);
@@ -100,35 +92,20 @@ export default function Home() {
     if (phase === "learn" && cards === null) loadCards();
   }, [phase, cards, loadCards]);
 
-  /** Thả câu -> chờ -> cá cắn câu -> kéo cá (trong lúc lấy thông điệp) -> cá lên mặt nước */
-  const startFishing = async () => {
-    if (running.current) return;
+  /** Con cá đầu tiên trong ngày mang thông điệp may mắn; các con sau chỉ cộng điểm */
+  const onCatch = async (sp: Species): Promise<"daily" | "free"> => {
+    if (freePlay || running.current) return "free";
     running.current = true;
-    setPhase("fishing");
-    const req = api<DailyData>("/api/daily", { json: { lang } });
     try {
-      setPose("cast");
-      playSound("cast");
-      await sleep(900);
-      setPose("wait");
-      await sleep(550);
-      setPose("bite");
-      setBite(true);
-      playSound("bite");
-      await sleep(600);
-      setPose("reel");
-      playSound("reel");
-      const [d] = await Promise.all([req, sleep(900)]);
-      setDaily(d);
-      setPose("hold");
+      const d = await api<DailyData>("/api/daily", { json: { lang } });
+      setDaily({ ...d, fish: { id: sp.id, vi: sp.vi, zh: sp.zh, rarity: sp.rarity } });
       playSound("reveal");
       setPhase("caught");
+      return "daily";
     } catch (e) {
       toast((e as Error).message, "error");
-      setPose("idle");
-      setPhase("idle");
+      return "free";
     } finally {
-      setBite(false);
       running.current = false;
     }
   };
@@ -139,14 +116,16 @@ export default function Home() {
     playSound("swim");
     setPhase("wave");
     await sleep(1100);
-    setPhase("sailing");
-    await sleep(900);
+    setFreePlay(false);
     setPhase("learn");
-    setPose("idle");
     window.scrollTo({ top: 0 });
   };
 
   const skip = () => {
+    if (freePlay) {
+      setFreePlay(false);
+      return setPhase("learn");
+    }
     if (storeKey && !lsGet<DailyStore | null>(storeKey, null)) lsSet(storeKey, { date: todayKey(), data: null });
     setPhase("learn");
   };
@@ -158,58 +137,14 @@ export default function Home() {
       {/* ===================== CẢNH RA KHƠI ===================== */}
       {stageVisible && (
         <div className="fixed inset-x-0 bottom-0 top-[var(--nav-h)] z-30 overflow-hidden">
-          {/* KHỐI NỘI DUNG (tách khỏi cảnh): desktop bên trái, mobile phía trên */}
-          <AnimatePresence>
-            {(phase === "idle" || phase === "fishing") && (
-              <motion.header
-                key="title"
-                className="content-plate absolute left-1/2 top-3 z-20 w-[min(92vw,30rem)] -translate-x-1/2 px-4 py-3 text-center lg:left-[5vw] lg:top-[10vh] lg:w-[min(36rem,40vw)] lg:translate-x-0 lg:p-7 lg:text-left"
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -30 }}
-              >
-                <h1 className="font-display text-3xl font-black leading-tight text-ink sm:text-4xl lg:text-6xl">{t("fish.title")}</h1>
-                <p className="mt-1.5 text-base font-semibold leading-snug text-ink/85 lg:mt-3 lg:text-xl">{t("fish.sub")}</p>
-                <div className="mt-2.5 flex min-h-9 flex-wrap items-center justify-center gap-2 lg:mt-4 lg:justify-start">
-                  {bite ? (
-                    <span className="rounded-sm border-3 border-black bg-coral px-4 py-1.5 text-base font-black text-ink shadow-[3px_3px_0_#000] lg:text-xl"><Icon n="rod" /> {t("fish.biting")}</span>
-                  ) : phase === "fishing" && pose === "reel" ? (
-                    <span className="rounded-sm border-2 border-black bg-white px-3 py-1.5 text-sm font-black text-ink shadow-[3px_3px_0_#000]">{t("fish.reeling")}</span>
-                  ) : (
-                    streak && <span className="rounded-sm border-2 border-black bg-buoy px-3 py-1.5 text-sm font-black text-ink shadow-[3px_3px_0_#000]"><Icon n="sail" /> {t("streak.tip").replace("{n}", String(streak.count))}</span>
-                  )}
-                </div>
-                {phase === "idle" && (
-                  <div className="mt-6 hidden flex-col items-start gap-3 lg:flex">
-                    <button onClick={startFishing} className="nb-press animate-glow rounded-sm border-4 border-black bg-buoy px-10 py-4 text-2xl font-black text-ink shadow-[4px_4px_0_#000]">
-                      <Icon n="rod" /> {t("fish.cast")}
-                    </button>
-                    <button onClick={skip} className="min-h-11 px-1 text-sm font-bold text-deep underline underline-offset-4">{t("fish.skip")}</button>
-                  </div>
-                )}
-              </motion.header>
-            )}
-          </AnimatePresence>
-
-          {/* CẢNH: thuyền + ngư dân nổi đúng mép nước (62% chiều cao màn hình); desktop dời sang phải */}
-          <motion.div
-            className="absolute left-1/2 w-[min(860px,118vw)] lg:left-[44vw] lg:w-[min(860px,56vw)]"
-            style={{ top: "calc(62vh - var(--nav-h))", x: wide ? "0%" : "-50%", y: "-77%" }}
-            animate={phase === "sailing" ? { x: "70%", opacity: 0 } : { x: wide ? "0%" : "-50%", opacity: 1 }}
-            transition={{ duration: phase === "sailing" ? 0.9 : 0.4, ease: "easeIn" }}
-          >
-            <FishingStage pose={pose} showHooked={pose === "reel"} />
-          </motion.div>
-
-          {/* mobile: nút thả cần đặt dưới mặt nước, không đè lên thuyền */}
-          {phase === "idle" && (
-            <div className="absolute inset-x-0 bottom-[6vh] z-20 flex flex-col items-center gap-2 lg:hidden">
-              <button onClick={startFishing} className="nb-press animate-glow rounded-sm border-4 border-black bg-buoy px-9 py-3.5 text-xl font-black text-ink shadow-[4px_4px_0_#000]">
-                <Icon n="rod" /> {t("fish.cast")}
-              </button>
-              <button onClick={skip} className="min-h-11 rounded-sm border-2 border-black bg-white px-3 text-sm font-bold text-ink underline underline-offset-4 shadow-[3px_3px_0_#000]">{t("fish.skip")}</button>
-            </div>
-          )}
+          {/* GAME: biển rộng, ông ngư dân chèo thuyền, cá bơi thật */}
+          <FishingGame
+            onCatch={onCatch}
+            paused={phase !== "idle"}
+            onSkip={skip}
+            skipLabel={freePlay ? t("fg.backLearn") : t("fish.skip")}
+            streakText={streak ? t("streak.tip").replace("{n}", String(streak.count)) : null}
+          />
 
           {/* cá được kéo lên, xoay ngang, chữ nổi bật */}
           <AnimatePresence>
@@ -255,7 +190,12 @@ export default function Home() {
           <section className="glass rounded-sm p-5 sm:p-7">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xl font-black text-ink"><Icon n="rod" /> {t("home.today")}</h2>
-              <button onClick={() => { setDaily(null); setPhase("idle"); }} className="nb-press min-h-9 rounded-sm border-2 border-black bg-buoy px-3 py-1.5 text-xs font-black text-ink shadow-[3px_3px_0_#000]">{t("home.replay")}</button>
+              <div className="flex flex-wrap gap-2">
+                {daily && (
+                  <button onClick={() => { setFreePlay(true); setPhase("idle"); window.scrollTo({ top: 0 }); }} className="nb-press min-h-9 rounded-sm border-2 border-black bg-coral px-3 py-1.5 text-xs font-black text-ink shadow-[3px_3px_0_#000]"><Icon n="rod" /> {t("fg.playAgain")}</button>
+                )}
+                <button onClick={() => { setDaily(null); setFreePlay(false); setPhase("idle"); }} className="nb-press min-h-9 rounded-sm border-2 border-black bg-buoy px-3 py-1.5 text-xs font-black text-ink shadow-[3px_3px_0_#000]">{t("home.replay")}</button>
+              </div>
             </div>
             {daily ? (
               <button onClick={() => navigate(`/dictionary?id=${encodeURIComponent(daily.idiom.id)}`)} className="block w-full">

@@ -77,3 +77,10 @@ scripts/        seed / dịch dữ liệu (cột meaning_vi, story_vi). Web tự
   - `GMAIL_USER`: Gmail gửi (phải khớp với App Password ở trên). Mặc định trong code: `chencaoyuan112007@gmail.com`.
   - `FEEDBACK_EMAIL_TO` (tuỳ chọn): Gmail nhận ý kiến / báo lỗi. Mặc định: `chencaoyuan112007@gmail.com`.
 - **Phát âm**: giọng đọc mặc định của trình duyệt (Web Speech API). Nút 🔊 (`components/SpeakButton.tsx`): rê chuột hiện chọn **Giọng nữ / Giọng nam** (nhận giọng nam/nữ có sẵn trong máy theo tên; máy không có giọng nam thì hạ cao độ), web nhớ lựa chọn.
+
+## Cập nhật 21/12/2026 — Game "Câu cá lấy may"
+
+- Ông ngư dân vẽ lại chi tiết (sprite `fisherBoat` 96×66 trong `scripts/pixel_art.py`): nón rơm dải đỏ, râu tóc bạc, gile, thuyền gỗ, cờ, cuộn dây thừng, phao cứu sinh, đèn lồng, thùng cá.
+- Trang chủ là một game canvas (`components/fishing/engine.ts` + `FishingGame.tsx`): biển rộng ~3 màn hình, camera theo thuyền; ←/→ (A/D) chèo, Enter/Space quăng câu · giật cần · giữ để kéo; điện thoại chạm 2 cạnh + nút Câu.
+- 8 loài cá theo độ hiếm (Thường → Huyền thoại: Cá chép vàng may mắn); cá nào cắn câu thì đúng con đó được kéo lên; giằng co có thanh lực căng dây (đứt dây nếu căng quá).
+- Con cá đầu tiên mỗi ngày mở thông điệp thành ngữ may mắn (`/api/daily`), thẻ ghi loài cá đã câu; câu tiếp để tích giỏ cá / điểm / kỷ lục (localStorage).

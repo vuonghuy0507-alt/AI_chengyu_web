@@ -4,13 +4,16 @@ import { motion } from "framer-motion";
 import { useLang } from "@/lib/i18n";
 import { hskLabel } from "@/lib/types";
 
-import { Icon } from "@/components/pixel/Pixel";
+import { Icon, SpriteG } from "@/components/pixel/Pixel";
+import { SPRITES, type SpriteName } from "@/components/pixel/sprites";
 import SpeakButton from "@/components/SpeakButton";
 export interface DailyData {
   idiom: { id: string; hanzi: string; pinyin: string; meaning_vn: string; meaning_cn?: string; hsk_level: string | number | null };
   hanviet: string;
   wish: string;
   lang?: "vi" | "zh";
+  /** con cá đã cắn câu trong game */
+  fish?: { id: string; vi: string; zh: string; rarity: string };
 }
 
 /** Cá được kéo lên rồi xoay ngang: thông điệp + thành ngữ in trên thân cá (chữ nổi bật hơn hình) */
@@ -33,6 +36,12 @@ export default function FishCard({ data, compact = false }: { data: DailyData; c
             <span key={pos} aria-hidden className={`absolute h-2 w-2 bg-[#5C3A1A] ${pos}`} />
           ))}
           <div className={`flex flex-col items-center rounded-sm border-2 border-black bg-sand text-center ${compact ? "px-3 py-4" : "px-4 py-5 sm:px-8 sm:py-6"}`}>
+            {data.fish && data.fish.id in SPRITES && (
+              <p className="mb-2 flex items-center gap-2 rounded-sm border-2 border-black bg-white px-3 py-1 text-xs font-black text-ink">
+                <svg viewBox={`0 0 ${Math.max(...(SPRITES[data.fish.id as SpriteName] as readonly string[]).map((r) => r.length))} ${(SPRITES[data.fish.id as SpriteName] as readonly string[]).length}`} width="34" height="24" aria-hidden shapeRendering="crispEdges"><SpriteG name={data.fish.id as SpriteName} /></svg>
+                {t("fg.gotFish")}: <span className={zh ? "font-han" : ""}>{zh ? data.fish.zh : data.fish.vi}</span>
+              </p>
+            )}
             <p className="text-[11px] font-black uppercase tracking-[0.3em] text-amber-700">{t("home.today")}</p>
             <div className="mt-1 flex items-center gap-2">
               <p className={`font-han font-black tracking-[0.18em] text-ink ${compact ? "text-4xl" : "text-4xl sm:text-6xl"}`}>{data.idiom.hanzi}</p>
