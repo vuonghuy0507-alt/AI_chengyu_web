@@ -244,6 +244,17 @@ export async function getIdiomsByHanziFull(list: string[]): Promise<Idiom[]> {
 }
 
 /** Lấy 1 thành ngữ ngẫu nhiên, ưu tiên thành ngữ đã có nghĩa tiếng Việt */
+/** Thành ngữ ngẫu nhiên ưu tiên loại thông dụng (có bậc HSK) — dùng cho thông điệp may mắn */
+export async function randomCommonIdiom(): Promise<Idiom | null> {
+  if (IS_DEMO) return randomIdiom();
+  const supabase = await createClient();
+  const { count } = await supabase.from("idioms").select("id", { count: "exact", head: true }).not("hsk_level", "is", null);
+  if (!count) return randomIdiom();
+  const offset = Math.floor(Math.random() * count);
+  const { data } = await supabase.from("idioms").select("*").not("hsk_level", "is", null).order("id").range(offset, offset);
+  return data?.[0] ? norm(data[0] as object) : randomIdiom();
+}
+
 export async function randomIdiom(): Promise<Idiom | null> {
   if (IS_DEMO) {
     const all = demoIdioms();

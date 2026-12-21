@@ -8,7 +8,7 @@ import { playSound } from "@/lib/sound";
 import { hskLabel } from "@/lib/types";
 import { useApp } from "@/components/AppProvider";
 import FishingGame from "@/components/fishing/FishingGame";
-import type { Species } from "@/components/fishing/engine";
+import { isDouble, type Species } from "@/components/fishing/engine";
 import FishCard, { type DailyData } from "@/components/home/FishCard";
 import SearchBox from "@/components/dict/SearchBox";
 
@@ -66,22 +66,38 @@ export default function Home() {
   const zh = lang === "zh";
   const { user, userLoaded, navigate, streak, toast } = useApp();
   const [phase, setPhase] = useState<Phase>("boot");
-  // chơi tự do (đã nhận thông điệp hôm nay, chỉ câu cho vui / phá kỷ lục)
-  const [freePlay, setFreePlay] = useState(false);
   const [daily, setDaily] = useState<DailyData | null>(null);
   const [cards, setCards] = useState<Card[] | null>(null);
   const running = useRef(false);
+  /** thông điệp được chuẩn bị sẵn ngay lúc cá cắn câu -> kéo lên là hiện liền */
+  const prepared = useRef<{ double: boolean; p: Promise<DailyData | null> } | null>(null);
   const storeKey = user ? `chengyu:daily:${user.id}` : null;
 
-  // Đã câu hôm nay -> vào thẳng khu học; chưa -> cảnh ra khơi
+  // Mỗi ngày câu 1 lần: đã câu hôm nay -> vào thẳng khu học; chưa -> ra khơi
   useEffect(() => {
     if (!userLoaded) return;
     if (!storeKey) return setPhase("idle");
+    const day = todayKey();
     const s = lsGet<DailyStore | null>(storeKey, null);
-    if (s?.date === todayKey()) {
+    if (s?.date === day && s.data) {
       setDaily(s.data);
-      setPhase("learn");
-    } else setPhase("idle");
+      return setPhase("learn");
+    }
+    let alive = true;
+    // kiểm tra trên máy chủ (đã câu ở thiết bị khác?)
+    api<{ data: DailyData | null }>(`/api/daily?day=${day}`)
+      .then((r) => {
+        if (!alive) return;
+        if (r.data) {
+          lsSet(storeKey, { date: day, data: r.data });
+          setDaily(r.data);
+          setPhase("learn");
+        } else setPhase(s?.date === day ? "learn" : "idle");
+      })
+      .catch(() => alive && setPhase(s?.date === day ? "learn" : "idle"));
+    return () => {
+      alive = false;
+    };
   }, [userLoaded, storeKey]);
 
   const loadCards = useCallback(() => {
@@ -92,21 +108,36 @@ export default function Home() {
     if (phase === "learn" && cards === null) loadCards();
   }, [phase, cards, loadCards]);
 
-  /** Con cá đầu tiên trong ngày mang thông điệp may mắn; các con sau chỉ cộng điểm */
-  const onCatch = async (sp: Species): Promise<"daily" | "free"> => {
-    if (freePlay || running.current) return "free";
+  const prepare = (double: boolean) => {
+    if (prepared.current?.double === double) return prepared.current.p;
+    const p = api<DailyData>("/api/daily", { json: { action: "prepare", day: todayKey(), lang, double } }).catch(() => null);
+    prepared.current = { double, p };
+    return p;
+  };
+  /** Cá vừa cắn câu: soạn sẵn thông điệp (cá quý -> 2 thành ngữ) trong lúc người chơi kéo cá */
+  const onBite = (sp: Species) => {
+    if (daily) return;
+    void prepare(isDouble(sp));
+  };
+  /** Kéo cá lên thuyền: chốt thông điệp hôm nay và hiện ngay */
+  const onCatch = async (sp: Species) => {
+    if (running.current || daily) return;
     running.current = true;
     try {
-      const d = await api<DailyData>("/api/daily", { json: { lang } });
-      setDaily({ ...d, fish: { id: sp.id, vi: sp.vi, zh: sp.zh, rarity: sp.rarity } });
+      await prepare(isDouble(sp));
+      const d = await api<DailyData & { already?: boolean }>("/api/daily", {
+        json: { action: "claim", day: todayKey(), lang, double: isDouble(sp), fish: { id: sp.id, vi: sp.vi, zh: sp.zh, rarity: sp.rarity, pts: sp.pts } },
+      });
+      const data: DailyData = d.fish ? d : { ...d, fish: { id: sp.id, vi: sp.vi, zh: sp.zh, rarity: sp.rarity, pts: sp.pts } };
+      setDaily(data);
+      if (storeKey) lsSet(storeKey, { date: todayKey(), data });
       playSound("reveal");
       setPhase("caught");
-      return "daily";
     } catch (e) {
       toast((e as Error).message, "error");
-      return "free";
     } finally {
       running.current = false;
+      prepared.current = null;
     }
   };
 
@@ -116,16 +147,11 @@ export default function Home() {
     playSound("swim");
     setPhase("wave");
     await sleep(1100);
-    setFreePlay(false);
     setPhase("learn");
     window.scrollTo({ top: 0 });
   };
 
   const skip = () => {
-    if (freePlay) {
-      setFreePlay(false);
-      return setPhase("learn");
-    }
     if (storeKey && !lsGet<DailyStore | null>(storeKey, null)) lsSet(storeKey, { date: todayKey(), data: null });
     setPhase("learn");
   };
@@ -139,10 +165,11 @@ export default function Home() {
         <div className="fixed inset-x-0 bottom-0 top-[var(--nav-h)] z-30 overflow-hidden">
           {/* GAME: biển rộng, ông ngư dân chèo thuyền, cá bơi thật */}
           <FishingGame
+            onBite={onBite}
             onCatch={onCatch}
             paused={phase !== "idle"}
             onSkip={skip}
-            skipLabel={freePlay ? t("fg.backLearn") : t("fish.skip")}
+            skipLabel={t("fish.skip")}
             streakText={streak ? t("streak.tip").replace("{n}", String(streak.count)) : null}
           />
 
@@ -150,12 +177,11 @@ export default function Home() {
           <AnimatePresence>
             {phase === "caught" && daily && (
               <motion.div key="caught" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-ink/75 p-4" exit={{ opacity: 0 }}>
-                <FishCard data={daily} />
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  <button onClick={accept} className="nb-press rounded-sm border-3 border-black bg-coral px-7 py-3 font-black text-ink shadow-[4px_4px_0_#000]"><Icon n="sparkles" /> {t("fish.accept")}</button>
-                  <button onClick={() => { lsSet(storeKey || "x", { date: todayKey(), data: daily }); navigate(`/dictionary?id=${encodeURIComponent(daily.idiom.id)}`); }} className="nb-press rounded-sm border-3 border-black bg-white px-6 py-3 font-black text-ink shadow-[4px_4px_0_#000]">
-                    <Icon n="search" /> {t("fish.detail")}
-                  </button>
+                <div className="max-h-full w-full overflow-y-auto py-2 scrollbar-thin">
+                  <FishCard data={daily} onOpen={(id) => navigate(`/dictionary?id=${encodeURIComponent(id)}`)} />
+                  <div className="mt-5 flex flex-wrap justify-center gap-2">
+                    <button onClick={accept} className="nb-press rounded-sm border-3 border-black bg-coral px-7 py-3 font-black text-ink shadow-[4px_4px_0_#000]"><Icon n="sparkles" /> {t("fish.accept")}</button>
+                  </div>
                 </div>
               </motion.div>
             )}
@@ -190,17 +216,10 @@ export default function Home() {
           <section className="glass rounded-sm p-5 sm:p-7">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xl font-black text-ink"><Icon n="rod" /> {t("home.today")}</h2>
-              <div className="flex flex-wrap gap-2">
-                {daily && (
-                  <button onClick={() => { setFreePlay(true); setPhase("idle"); window.scrollTo({ top: 0 }); }} className="nb-press min-h-9 rounded-sm border-2 border-black bg-coral px-3 py-1.5 text-xs font-black text-ink shadow-[3px_3px_0_#000]"><Icon n="rod" /> {t("fg.playAgain")}</button>
-                )}
-                <button onClick={() => { setDaily(null); setFreePlay(false); setPhase("idle"); }} className="nb-press min-h-9 rounded-sm border-2 border-black bg-buoy px-3 py-1.5 text-xs font-black text-ink shadow-[3px_3px_0_#000]">{t("home.replay")}</button>
-              </div>
+              {daily && <span className="rounded-sm border-2 border-black bg-white px-3 py-1.5 text-xs font-bold text-ink shadow-[2px_2px_0_#000]">{t("fg.doneToday")}</span>}
             </div>
             {daily ? (
-              <button onClick={() => navigate(`/dictionary?id=${encodeURIComponent(daily.idiom.id)}`)} className="block w-full">
-                <FishCard data={daily} compact />
-              </button>
+              <FishCard data={daily} compact onOpen={(id) => navigate(`/dictionary?id=${encodeURIComponent(id)}`)} />
             ) : (
               <div className="py-4 text-center">
                 <button onClick={() => setPhase("idle")} className="nb-press rounded-sm border-3 border-black bg-coral px-6 py-3 font-black text-ink shadow-[4px_4px_0_#000]"><Icon n="rod" /> {t("fish.cast")}</button>

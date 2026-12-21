@@ -47,7 +47,7 @@ export const PRIVACY: Record<"vi" | "zh", Doc> = {
     intro:
       "Chúng tôi tôn trọng quyền riêng tư của bạn và xử lý dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân. Chính sách này giải thích chúng tôi thu thập gì, dùng để làm gì và quyền của bạn.",
     sections: [
-      { h: "1. Dữ liệu chúng tôi thu thập", p: ["Thông tin tài khoản: email, tên hiển thị, ảnh đại diện (nếu bạn tải lên).", "Dữ liệu học tập: thành ngữ đã lưu vào thẻ ôn tập, chuỗi ngày “ra khơi”, kết quả bài tập (lưu trên thiết bị của bạn).", "Nội dung bạn gửi: câu hỏi cho trợ lý AI, bài văn cần phân tích, báo lỗi và ý kiến.", "Dữ liệu kỹ thuật tối thiểu: nhật ký lỗi máy chủ, cài đặt ngôn ngữ và âm thanh lưu trong trình duyệt (localStorage). Chúng tôi không dùng cookie quảng cáo."] },
+      { h: "1. Dữ liệu chúng tôi thu thập", p: ["Thông tin tài khoản: email, tên hiển thị, ảnh đại diện (nếu bạn tải lên).", "Dữ liệu học tập: thành ngữ đã lưu vào thẻ ôn tập, chuỗi ngày “ra khơi”, kết quả bài tập (lưu trên thiết bị của bạn).", "Nội dung bạn gửi: câu hỏi cho trợ lý AI, bài văn cần phân tích, báo lỗi và ý kiến.", "Dữ liệu kỹ thuật tối thiểu: nhật ký lỗi máy chủ, cài đặt ngôn ngữ và âm thanh lưu trong trình duyệt (localStorage). Chúng tôi không dùng cookie quảng cáo.", "Vị trí gần đúng (thành phố) suy ra từ địa chỉ IP chỉ dùng để hiển thị thời tiết trong trò chơi câu cá; chúng tôi không lưu vị trí này."] },
       { h: "2. Mục đích sử dụng", p: ["Cung cấp và cá nhân hóa việc học (lưu thẻ, tính chuỗi ngày, tạo bài tập).", "Trả lời câu hỏi và phân tích bài văn bằng trí tuệ nhân tạo.", "Bảo mật tài khoản, khắc phục lỗi, cải thiện chất lượng dữ liệu thành ngữ.", "Chúng tôi KHÔNG bán, cho thuê dữ liệu cá nhân và không dùng cho mục đích quảng cáo."] },
       { h: "3. Bên thứ ba xử lý dữ liệu", p: ["Supabase: lưu tài khoản và dữ liệu học tập (máy chủ có thể đặt ngoài Việt Nam).", "Google Gemini: xử lý nội dung câu hỏi/bài văn bạn gửi để tạo câu trả lời. Vui lòng không nhập thông tin nhạy cảm (số giấy tờ, tài khoản ngân hàng, sức khỏe…) vào ô chat hoặc bài văn.", "Vercel: lưu trữ và vận hành website."] },
       { h: "4. Lưu trữ và bảo mật", p: ["Dữ liệu được truyền qua kết nối mã hóa (HTTPS); mỗi người dùng chỉ truy cập được dữ liệu của chính mình nhờ cơ chế phân quyền theo dòng (RLS).", "Dữ liệu được lưu trong thời gian bạn còn sử dụng tài khoản và được xóa trong vòng 30 ngày kể từ khi bạn yêu cầu xóa tài khoản, trừ khi pháp luật yêu cầu khác."] },
@@ -61,7 +61,7 @@ export const PRIVACY: Record<"vi" | "zh", Doc> = {
     updated: "更新日期：2026年12月17日",
     intro: "我们尊重你的隐私，并依照越南第13/2023/NĐ-CP号关于个人数据保护的法令处理个人数据。本政策说明我们收集哪些信息、用途以及你的权利。",
     sections: [
-      { h: "一、我们收集的数据", p: ["账户信息：邮箱、昵称、头像（如你上传）。", "学习数据：加入复习卡片的成语、连续“出海”天数、练习结果（保存在你的设备上）。", "你提交的内容：向AI提出的问题、需要分析的作文、纠错与反馈。", "必要的技术数据：服务器错误日志，保存在浏览器中的语言与声音设置（localStorage）。我们不使用广告类Cookie。"] },
+      { h: "一、我们收集的数据", p: ["账户信息：邮箱、昵称、头像（如你上传）。", "学习数据：加入复习卡片的成语、连续“出海”天数、练习结果（保存在你的设备上）。", "你提交的内容：向AI提出的问题、需要分析的作文、纠错与反馈。", "必要的技术数据：服务器错误日志，保存在浏览器中的语言与声音设置（localStorage）。我们不使用广告类Cookie。", "根据IP地址推断的大致位置（城市）仅用于在钓鱼游戏中显示天气，我们不会保存该位置。"] },
       { h: "二、使用目的", p: ["提供并个性化学习服务（保存卡片、计算连续天数、生成练习）。", "借助人工智能回答问题、分析作文。", "保障账户安全、修复错误、提升成语数据质量。", "我们不会出售或出租个人数据，也不会用于广告。"] },
       { h: "三、第三方数据处理方", p: ["Supabase：存储账户与学习数据（服务器可能位于越南境外）。", "Google Gemini：处理你提交的问题或作文以生成回答。请勿在聊天框或作文中输入敏感信息（证件号码、银行账户、健康信息等）。", "Vercel：网站托管与运行。"] },
       { h: "四、存储与安全", p: ["数据通过加密连接（HTTPS）传输；行级权限（RLS）确保每位用户只能访问自己的数据。", "数据在你使用账户期间保存，并在你申请删除账户后30天内删除，法律另有规定的除外。"] },
