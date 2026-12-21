@@ -15,6 +15,10 @@ export interface Idiom {
   synonyms: string | null;
   antonyms: string | null;
   confusables: string | null;
+  /** (migration 005) âm Hán Việt cả thành ngữ — tự tính & lưu khi có người tra */
+  hanviet?: string | null;
+  /** (migration 005) bản tiếng Trung của mục 注意 — AI dịch từ confusables rồi lưu */
+  confusables_cn?: string | null;
   created_at?: string | null;
 }
 

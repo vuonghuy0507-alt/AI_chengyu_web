@@ -77,6 +77,8 @@ function Inner({ children }: { children: ReactNode }) {
   const [streak, setStreak] = useState<Streak | null>(null);
   const navStart = useRef(0);
   const target = useRef<string | null>(null);
+  const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shownAt = useRef(0);
 
   const refreshUser = useCallback(async () => {
     try {
@@ -162,20 +164,35 @@ function Inner({ children }: { children: ReactNode }) {
       }
       navStart.current = Date.now();
       target.current = path;
-      setLoading(true);
+      // chỉ hiện màn hình chờ khi chuyển trang thật sự lâu (>220ms); trang đã tải sẵn thì mở ngay
+      if (showTimer.current) clearTimeout(showTimer.current);
+      showTimer.current = setTimeout(() => {
+        if (target.current) {
+          shownAt.current = Date.now();
+          setLoading(true);
+        }
+      }, 220);
       router.push(href);
     },
     [pathname, router]
   );
 
   useEffect(() => {
+    if (!target.current) return;
+    if (pathname !== target.current && !pathname.startsWith(target.current)) return;
+    // đã tới trang đích: huỷ hẹn giờ hiện màn hình chờ; nếu đã hiện thì giữ tối thiểu 300ms cho khỏi chớp
+    target.current = null;
+    if (showTimer.current) clearTimeout(showTimer.current);
     if (!loading) return;
-    if (target.current && pathname !== target.current && !pathname.startsWith(target.current)) return;
-    // tải xong -> thuyền lướt đi ngay (không giữ lâu)
-    const wait = Math.max(0, 650 - (Date.now() - navStart.current));
-    const t = setTimeout(() => setLoading(false), wait);
+    const t = setTimeout(() => setLoading(false), Math.max(0, 300 - (Date.now() - shownAt.current)));
     return () => clearTimeout(t);
   }, [pathname, loading]);
+
+  // tải sẵn mã các trang chính để bấm thanh điều hướng là mở ngay
+  useEffect(() => {
+    const id = setTimeout(() => ["/", "/dictionary", "/flashcards", "/exercises", "/polish"].forEach((h) => router.prefetch(h)), 1200);
+    return () => clearTimeout(id);
+  }, [router]);
   useEffect(() => {
     if (!loading) return;
     const t = setTimeout(() => setLoading(false), 6000);

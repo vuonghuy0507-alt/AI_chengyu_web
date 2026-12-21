@@ -11,6 +11,7 @@ import FishingGame from "@/components/fishing/FishingGame";
 import { isDouble, type Species } from "@/components/fishing/engine";
 import FishCard, { type DailyData } from "@/components/home/FishCard";
 import SearchBox from "@/components/dict/SearchBox";
+import { prefetchProps } from "@/components/dict/idiomCache";
 
 import { Icon, type IconName } from "@/components/pixel/Pixel";
 type Phase = "boot" | "idle" | "caught" | "wave" | "learn";
@@ -236,7 +237,7 @@ export default function Home() {
               {cards === null
                 ? Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton h-36 rounded-sm" />)
                 : cards.map((c, ci) => (
-                    <button key={c.id} onClick={() => navigate(`/dictionary?id=${encodeURIComponent(c.id)}`)} className={`water-card nb-press group rounded-sm p-5 text-left ${CARD_TONES[ci % CARD_TONES.length]}`}>
+                    <button key={c.id} {...prefetchProps(c.id)} onClick={() => navigate(`/dictionary?id=${encodeURIComponent(c.id)}`)} className={`water-card nb-press group rounded-sm p-5 text-left ${CARD_TONES[ci % CARD_TONES.length]}`}>
                       <div className="flex items-start justify-between gap-2">
                         <p className="font-han text-3xl font-bold tracking-[0.06em] text-ink group-hover:text-deep">{c.hanzi}</p>
                         {hskLabel(c.hsk_level) && <span className="rounded-sm border-2 border-black bg-white px-2 py-0.5 text-[11px] font-bold text-ink">{hskLabel(c.hsk_level)}</span>}

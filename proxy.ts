@@ -34,10 +34,11 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Làm mới session + lấy user
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Làm mới session + xác thực người dùng.
+  // getClaims() kiểm tra chữ ký JWT ngay tại máy chủ (khoá công khai được cache) nên không tốn
+  // một lượt gọi sang Supabase Auth cho mỗi request như getUser().
+  const { data: claimData } = await supabase.auth.getClaims();
+  const user = claimData?.claims?.sub ? { id: claimData.claims.sub } : null;
 
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + "/"));

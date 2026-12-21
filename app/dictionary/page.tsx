@@ -9,6 +9,7 @@ import { useApp } from "@/components/AppProvider";
 import { Starfish } from "@/components/Decor";
 import SearchBox from "@/components/dict/SearchBox";
 import IdiomDetail from "@/components/dict/IdiomDetail";
+import { prefetchIdiom, prefetchProps } from "@/components/dict/idiomCache";
 
 import { Icon } from "@/components/pixel/Pixel";
 function ResultGrid({ q, onOpen }: { q: string; onOpen: (i: IdiomLite) => void }) {
@@ -18,7 +19,10 @@ function ResultGrid({ q, onOpen }: { q: string; onOpen: (i: IdiomLite) => void }
   useEffect(() => {
     setItems(null);
     api<{ results: IdiomLite[] }>(`/api/search?q=${encodeURIComponent(q)}&limit=24`)
-      .then((r) => setItems(r.results))
+      .then((r) => {
+        setItems(r.results);
+        if (r.results[0]) prefetchIdiom(r.results[0].id);
+      })
       .catch(() => setItems([]));
   }, [q]);
 
@@ -38,7 +42,7 @@ function ResultGrid({ q, onOpen }: { q: string; onOpen: (i: IdiomLite) => void }
           {items.map((it, ii) => {
             const hsk = hskLabel(it.hsk_level);
             return (
-              <button key={it.id} onClick={() => onOpen(it)} className={`water-card nb-press group relative overflow-hidden rounded-sm p-5 text-left ${["bg-white", "bg-[#FFF0C2]", "bg-[#DCEEFF]", "bg-[#FFD3E2]"][ii % 4]}`}>
+              <button key={it.id} {...prefetchProps(it.id)} onClick={() => onOpen(it)} className={`water-card nb-press group relative overflow-hidden rounded-sm p-5 text-left ${["bg-white", "bg-[#FFF0C2]", "bg-[#DCEEFF]", "bg-[#FFD3E2]"][ii % 4]}`}>
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-han text-3xl font-bold tracking-[0.06em] text-sea-900 group-hover:text-[#C2410C]">{it.hanzi}</p>
                   {hsk && <span className="rounded-sm border-2 border-black bg-white px-2 py-0.5 text-[11px] font-bold text-ink">{hsk}</span>}
@@ -102,7 +106,7 @@ function AiFallback({ q }: { q: string }) {
       <p className="mb-3 text-sm font-bold text-ai"><Icon n="sparkles" /> {t("search.ai")}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {st.items.map((it) => (
-          <button key={it.id} onClick={() => router.push(`/dictionary?id=${encodeURIComponent(it.id)}`)} className="water-card nb-press rounded-sm p-4 text-left">
+          <button key={it.id} {...prefetchProps(it.id)} onClick={() => router.push(`/dictionary?id=${encodeURIComponent(it.id)}`)} className="water-card nb-press rounded-sm p-4 text-left">
             <p className="font-han text-2xl font-bold text-sea-900">{it.hanzi}</p>
             <p className="text-sm font-semibold text-deep">{it.pinyin}</p>
           </button>

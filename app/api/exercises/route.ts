@@ -147,6 +147,79 @@ function makeDesc(i: Idiom, ai?: { description_zh?: string; description_vi?: str
   };
 }
 
+/* -------------------- Dạng 2 (kéo thả) & 3 (đúng/sai): câu do AI tự soạn -------------------- */
+const SENT_SYSTEM = `Bạn là giáo viên tiếng Trung soạn đề luyện thành ngữ cho học sinh Việt Nam trình độ HSK5–HSK6 (chuẩn HSK 2.0 cũ).
+Yêu cầu chung cho MỌI câu tiếng Trung bạn viết:
+- Tự soạn câu MỚI, tình huống hiện đại, gần gũi: học tập, thi cử, công việc, gia đình, bạn bè, du lịch, mua sắm, mạng xã hội, thể thao, khởi nghiệp…; KHÔNG chép câu ví dụ có sẵn trong từ điển.
+- Dùng từ vựng và cấu trúc HSK5–HSK6 (vd 尽管…却、即使…也、何况、毕竟、难免、逐渐、陆续、果然、反而、因而、不得不、甚至、承担、坚持、犹豫、抱怨、意外、迫不及待地…) để câu có độ khó nhất định; tránh câu quá đơn giản kiểu HSK1–3.
+- KHÔNG dùng văn ngôn/cổ ngữ (之乎者也、矣、焉、乃…), không viết giọng văn bản hành chính quá trang trọng; giọng văn tự nhiên như sách giáo khoa/báo chí đời thường.
+- Dài 22–45 chữ Hán, 2–3 vế câu, ngữ cảnh có manh mối rõ ràng (nguyên nhân, kết quả, thái độ, sắc thái khen/chê) để người học suy luận được, nhưng KHÔNG giải thích lại định nghĩa của thành ngữ.
+- Chỉ dùng chữ giản thể, đúng ngữ pháp, đúng sắc thái của thành ngữ.`;
+
+interface SentOut {
+  drag?: { hanzi: string; sentence: string; vi: string }[];
+  tf?: { hanzi: string; sentence: string; correct: boolean; explanation_vi?: string; explanation_zh?: string }[];
+}
+
+async function askSentences(chunk: Idiom[], wantFalse: Set<string>): Promise<SentOut> {
+  const list = chunk
+    .map((i, k) => {
+      const avoid = examplesOf(i).map((e) => e.zh).slice(0, 2).join(" / ");
+      return `${k + 1}. ${i.hanzi} (${i.pinyin}) — ${i.meaning_vn || ""} | 释义: ${i.meaning_cn || ""}${avoid ? ` | KHÔNG được chép/biến tấu các câu đã có: ${avoid}` : ""} | Đúng/Sai: viết câu dùng ${wantFalse.has(i.hanzi) ? "SAI" : "ĐÚNG"}`;
+    })
+    .join("\n");
+  return geminiJSON<SentOut>({
+    temperature: 0.85,
+    system: SENT_SYSTEM,
+    prompt: `Danh sách thành ngữ:
+${list}
+
+Với MỖI thành ngữ, soạn:
+A) "drag" (kéo thả thành ngữ vào chỗ trống): 1 câu tiếng Trung hoàn chỉnh dùng ĐÚNG thành ngữ, rồi thay đúng 1 chỗ thành ngữ bằng "${BLANK}" (câu không được chứa thành ngữ nữa). Ngữ cảnh mỗi câu phải đặc trưng tới mức trong danh sách trên chỉ có thành ngữ này điền vừa. "vi": bản dịch tiếng Việt tự nhiên của câu hoàn chỉnh.
+B) "tf" (phán đoán đúng/sai): 1 câu tiếng Trung KHÁC câu A, CÓ CHỨA nguyên văn thành ngữ, theo đúng chỉ định "Đúng/Sai" ở trên:
+   - ĐÚNG: dùng thành ngữ chuẩn nghĩa, chuẩn sắc thái → "correct": true.
+   - SAI: câu vẫn trôi chảy, ngữ pháp đúng, nhưng dùng thành ngữ sai theo 1 kiểu tinh tế: sai nghĩa (hiểu theo nghĩa đen), sai sắc thái khen/chê, sai đối tượng (người/vật không hợp), hoặc mâu thuẫn với ngữ cảnh → "correct": false. Không được sai lộ liễu.
+   "explanation_vi": 1–2 câu CHỈ bằng tiếng Việt giải thích vì sao đúng/sai (thành ngữ trích dẫn đặt trong ngoặc kép), rồi "Dịch câu: …". "explanation_zh": lời giải thích tương đương CHỈ bằng tiếng Trung giản thể.
+
+Giữ nguyên chữ Hán của thành ngữ trong trường "hanzi". Chỉ trả về JSON:
+{"drag":[{"hanzi":"","sentence":"","vi":""}],"tf":[{"hanzi":"","sentence":"","correct":true,"explanation_vi":"","explanation_zh":""}]}`,
+  });
+}
+
+/** độ giống nhau theo cặp chữ (bigram) — để loại câu AI chép lại câu ví dụ trong kho */
+function similarity(a: string, b: string) {
+  const bg = (s: string) => {
+    const c = chars(s);
+    const set = new Set<string>();
+    for (let k = 0; k < c.length - 1; k++) set.add(c[k] + c[k + 1]);
+    return set;
+  };
+  const A = bg(a);
+  const B = bg(b);
+  if (!A.size || !B.size) return 0;
+  let n = 0;
+  for (const x of A) if (B.has(x)) n++;
+  return n / Math.min(A.size, B.size);
+}
+const copiesDb = (i: Idiom, sentence: string) => examplesOf(i).some((e) => similarity(e.zh.replace(i.hanzi, ""), sentence.replace(BLANK, "").replace(i.hanzi, "")) > 0.55);
+const hanCount = (s: string) => chars(s).length;
+const ARCHAIC = /[乎矣焉哉耶兮]|之乎|者也/;
+
+function validDrag(i: Idiom, d: NonNullable<SentOut["drag"]>[number] | undefined): d is NonNullable<SentOut["drag"]>[number] {
+  if (!d || typeof d.sentence !== "string") return false;
+  const s = d.sentence.trim();
+  if (s.split(BLANK).length !== 2 || s.includes(i.hanzi)) return false;
+  const n = hanCount(s);
+  return n >= 14 && n <= 60 && !ARCHAIC.test(s) && !copiesDb(i, s);
+}
+function validTf(i: Idiom, t: NonNullable<SentOut["tf"]>[number] | undefined): t is NonNullable<SentOut["tf"]>[number] {
+  if (!t || typeof t.sentence !== "string" || typeof t.correct !== "boolean") return false;
+  const s = t.sentence.trim();
+  if (!s.includes(i.hanzi)) return false;
+  const n = hanCount(s) - hanCount(i.hanzi);
+  return n >= 12 && n <= 60 && !ARCHAIC.test(s.replace(i.hanzi, "")) && !copiesDb(i, s);
+}
+
 export async function POST(req: Request) {
   const user = await requireUser();
   if (isResponse(user)) return user;
@@ -156,6 +229,10 @@ export async function POST(req: Request) {
   const idioms = shuffle(await getIdiomsByIds(ids.slice(0, MAX_IDIOMS).map(String)));
   if (!idioms.length) return errorJson("Không tìm thấy thành ngữ", 404);
 
+  // Gemini đôi khi trả sai kiểu -> chỉ dùng khi đúng là mảng
+  const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
+  const sentDrag = new Map<string, NonNullable<SentOut["drag"]>[number]>();
+  const sentTf = new Map<string, NonNullable<SentOut["tf"]>[number]>();
   let ai: AiOut | null = null;
   if (hasGemini()) {
     // chia nhóm <= AI_CHUNK thành ngữ, gọi song song (30 thành ngữ vẫn kịp trong thời gian cho phép)
@@ -172,17 +249,37 @@ export async function POST(req: Request) {
         prompt: `Danh sách thành ngữ:
 ${list}
 
-Soạn bộ bài tập, MỖI thành ngữ đúng 1 câu cho MỖI dạng (4 dạng) (giữ nguyên chữ Hán của thành ngữ trong trường "hanzi"):
+Soạn bộ bài tập, MỖI thành ngữ đúng 1 câu cho MỖI dạng (2 dạng) (giữ nguyên chữ Hán của thành ngữ trong trường "hanzi"):
 1) "fill" — Điền chữ Hán khuyết: "blanks" là [vị trí] (bắt đầu từ 0) của ĐÚNG 1 chữ mà học sinh DỄ VIẾT NHẦM nhất (có chữ đồng âm/gần hình hay bị viết sai, vd 口干舌燥 → 燥 hay nhầm 躁; 一见钟情 → 情 hay nhầm 青/清); "distractors" là 6 chữ Hán đơn DỄ NHẦM nhất với chữ đó: ưu tiên chữ đồng âm hoặc gần âm có bộ phận giống nhau (vd 燥: 躁 噪 澡 操 造 灶), KHÔNG trùng đáp án, KHÔNG có trong thành ngữ.
-2) "drag" — Kéo thả: một câu tiếng Trung ngữ cảnh rõ ràng, trong đó vị trí thành ngữ được thay bằng "${BLANK}"; "vi" là bản dịch tiếng Việt của câu hoàn chỉnh. Ngữ cảnh các câu phải đủ khác nhau để chỉ có 1 thành ngữ phù hợp.
-3) "tf" — Đúng/Sai: một câu tiếng Trung CÓ CHỨA nguyên văn thành ngữ. Khoảng một nửa số câu dùng ĐÚNG ngữ cảnh (correct=true), nửa còn lại dùng SAI (sai nghĩa, sai sắc thái khen/chê, hoặc nhầm nghĩa đen) (correct=false). "explanation_vi" giải thích ngắn CHỈ bằng tiếng Việt vì sao đúng/sai (chữ Hán trích dẫn đặt trong ngoặc kép), kèm dịch câu; "explanation_zh" là lời giải thích tương đương CHỈ bằng tiếng Trung giản thể (không kèm tiếng Việt).
-4) "desc" — Miêu tả để đoán thành ngữ: "description_zh" là 1 câu tiếng Trung ngắn gọn miêu tả ý nghĩa/tình huống/trạng thái mà thành ngữ diễn tả (KHÔNG được chứa thành ngữ hay để lộ quá 1 chữ của nó), ví dụ với 半信半疑: "听了对方的话，有些相信，又有些怀疑。"; "description_vi" là bản dịch tiếng Việt của câu miêu tả đó.
+2) "desc" — Miêu tả để đoán thành ngữ: "description_zh" là 1 câu tiếng Trung ngắn gọn miêu tả ý nghĩa/tình huống/trạng thái mà thành ngữ diễn tả (KHÔNG được chứa thành ngữ hay để lộ quá 1 chữ của nó), ví dụ với 半信半疑: "听了对方的话，有些相信，又有些怀疑。"; "description_vi" là bản dịch tiếng Việt của câu miêu tả đó.
 
 Chỉ trả về JSON:
-{"fill":[{"hanzi":"","blanks":[0],"distractors":[""]}],"drag":[{"hanzi":"","sentence":"","vi":""}],"tf":[{"hanzi":"","sentence":"","correct":true,"explanation_vi":"","explanation_zh":""}],"desc":[{"hanzi":"","description_zh":"","description_vi":""}]}`,
+{"fill":[{"hanzi":"","blanks":[0],"distractors":[""]}],"desc":[{"hanzi":"","description_zh":"","description_vi":""}]}`,
       });
     };
-    const res = await Promise.allSettled(chunks.map(ask));
+    // Đúng/Sai cân bằng: một nửa (ngẫu nhiên) số thành ngữ được yêu cầu viết câu dùng SAI
+    const wantFalse = new Set(shuffle(idioms).slice(0, Math.floor(idioms.length / 2)).map((i) => i.hanzi));
+    const sentTask = (async () => {
+      const pick = (out: SentOut, list: Idiom[]) => {
+        for (const i of list) {
+          const d = arr<NonNullable<SentOut["drag"]>[number]>(out.drag).find((x) => x?.hanzi === i.hanzi && validDrag(i, x));
+          const t = arr<NonNullable<SentOut["tf"]>[number]>(out.tf).find((x) => x?.hanzi === i.hanzi && validTf(i, x));
+          if (d && !sentDrag.has(i.hanzi)) sentDrag.set(i.hanzi, d);
+          if (t && !sentTf.has(i.hanzi)) sentTf.set(i.hanzi, t);
+        }
+      };
+      const first = await Promise.allSettled(chunks.map((c) => askSentences(c, wantFalse)));
+      first.forEach((r, k) => (r.status === "fulfilled" && r.value ? pick(r.value, chunks[k]) : r.status === "rejected" && console.error("Gemini câu bài tập lỗi (1 nhóm):", r.reason)));
+      // câu nào AI viết chưa đạt (chép kho, cổ ngữ, sai định dạng…) -> soạn lại 1 lần cho riêng các thành ngữ đó
+      const missing = idioms.filter((i) => !sentDrag.has(i.hanzi) || !sentTf.has(i.hanzi));
+      if (missing.length) {
+        const again: Idiom[][] = [];
+        for (let k = 0; k < missing.length; k += AI_CHUNK) again.push(missing.slice(k, k + AI_CHUNK));
+        const second = await Promise.allSettled(again.map((c) => askSentences(c, wantFalse)));
+        second.forEach((r, k) => r.status === "fulfilled" && r.value && pick(r.value, again[k]));
+      }
+    })();
+    const [res] = await Promise.all([Promise.allSettled(chunks.map(ask)), sentTask.catch((e) => console.error("Gemini câu bài tập lỗi:", e))]);
     const merged: AiOut = { fill: [], drag: [], tf: [], desc: [] };
     let ok = 0;
     for (const r of res) {
@@ -197,6 +294,7 @@ Chỉ trả về JSON:
       }
     }
     if (ok) ai = merged;
+    if (sentDrag.size || sentTf.size) console.log(`[exercises] câu AI: kéo thả ${sentDrag.size}/${idioms.length}, đúng/sai ${sentTf.size}/${idioms.length}`);
   }
 
   let usedAi = 0;
@@ -205,11 +303,7 @@ Chỉ trả về JSON:
   const drag: DragQ[] = [];
   const tf: TfQ[] = [];
   const desc: DescQ[] = [];
-  // Gemini đôi khi trả sai kiểu -> chỉ dùng khi đúng là mảng
-  const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
   const aiFill = arr<NonNullable<AiOut["fill"]>[number]>(ai?.fill);
-  const aiDrag = arr<NonNullable<AiOut["drag"]>[number]>(ai?.drag);
-  const aiTf = arr<NonNullable<AiOut["tf"]>[number]>(ai?.tf);
   const aiDesc = arr<NonNullable<AiOut["desc"]>[number]>(ai?.desc);
   idioms.forEach((i, k) => {
     const f = aiFill.find((x) => x?.hanzi === i.hanzi);
@@ -217,23 +311,23 @@ Chỉ trả về JSON:
     if (f) usedAi++;
     else usedLocal++;
 
-    const d = aiDrag.find((x) => x?.hanzi === i.hanzi);
-    if (d && typeof d.sentence === "string" && d.sentence.includes(BLANK) && !d.sentence.includes(i.hanzi)) {
-      drag.push({ id: `drag-${i.id}`, idiomId: String(i.id), hanzi: i.hanzi, sentence: d.sentence, vi: d.vi || "", meaning_vn: i.meaning_vn || "", meaning_cn: i.meaning_cn || "" });
+    const d = sentDrag.get(i.hanzi);
+    if (d) {
+      drag.push({ id: `drag-${i.id}`, idiomId: String(i.id), hanzi: i.hanzi, sentence: d.sentence.trim(), vi: d.vi || "", meaning_vn: i.meaning_vn || "", meaning_cn: i.meaning_cn || "" });
       usedAi++;
     } else {
       drag.push(localDrag(i));
       usedLocal++;
     }
 
-    const t = aiTf.find((x) => x?.hanzi === i.hanzi);
-    if (t && typeof t.sentence === "string" && t.sentence.includes(i.hanzi) && typeof t.correct === "boolean") {
+    const t = sentTf.get(i.hanzi);
+    if (t) {
       const loc = localTf(i, idioms, k);
       tf.push({
         id: `tf-${i.id}`,
         idiomId: String(i.id),
         hanzi: i.hanzi,
-        sentence: t.sentence,
+        sentence: t.sentence.trim(),
         correct: t.correct,
         explanation_vi: t.explanation_vi || (loc.correct === t.correct ? loc.explanation_vi : ""),
         explanation_zh: t.explanation_zh || (loc.correct === t.correct ? loc.explanation_zh : ""),

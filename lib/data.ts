@@ -57,9 +57,25 @@ export interface AppUser {
   created_at: string | null;
 }
 
-export async function getUser(): Promise<AppUser | null> {
+/**
+ * Người dùng hiện tại.
+ * - Mặc định dùng getClaims(): xác thực JWT ngay trong máy chủ (khoá công khai được cache),
+ *   không phải gọi sang Supabase Auth ở mỗi request -> API nhanh hơn rõ rệt.
+ * - full=true (trang hồ sơ cần ngày tham gia): gọi getUser() đầy đủ.
+ */
+export async function getUser(full = false): Promise<AppUser | null> {
   if (IS_DEMO) return { id: "demo-user", email: "demo@chengyu.app", name: "Bạn học", avatar_url: null, created_at: null };
   const supabase = await createClient();
+  if (!full) {
+    const { data, error } = await supabase.auth.getClaims();
+    const c = data?.claims as { sub?: string; email?: string; user_metadata?: { display_name?: string; avatar_url?: string; full_name?: string } } | undefined;
+    if (!error && c?.sub) {
+      const email = c.email || "";
+      const meta = c.user_metadata;
+      return { id: c.sub, email, name: meta?.display_name || meta?.full_name || email.split("@")[0] || "Bạn", avatar_url: meta?.avatar_url || null, created_at: null };
+    }
+    if (!error) return null;
+  }
   const { data } = await supabase.auth.getUser();
   if (!data.user) return null;
   const email = data.user.email || "";

@@ -13,6 +13,7 @@ import { Icon, type IconName } from "@/components/pixel/Pixel";
 import { downloadCardPng } from "@/lib/cardImage";
 import SaveToDeck from "@/components/SaveToDeck";
 import SpeakButton from "@/components/SpeakButton";
+import { loadIdiom, prefetchIdiom } from "./idiomCache";
 interface Example {
   zh: string;
   py: string;
@@ -38,6 +39,7 @@ interface Enriched {
   synonyms?: string[];
   antonyms?: string[];
   confusables?: string;
+  confusables_cn?: string;
 }
 
 const SECTIONS = [
@@ -98,7 +100,7 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
     setD(null);
     setErr(null);
     setExtra({});
-    api<Detail>(`/api/idiom/${encodeURIComponent(id)}`)
+    loadIdiom<Detail>(id)
       .then((r) => {
         if (off) return;
         setD(r);
@@ -107,7 +109,8 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
         const i = r.idiom;
         // Lazy Enrichment: chỉ gọi AI khi còn cột trống (NULL)
         const fields = [i.meaning_cn, i.meaning_vn, i.char_breakdown, i.origin, i.story_cn, i.story_vn, i.example_hanzi, i.example_vi, i.synonyms, i.antonyms, i.confusables];
-        if (!fields.some((f) => f === null || f === undefined)) return;
+        // confusables_cn (bản 注意 tiếng Trung): null = chưa dịch; undefined = DB chưa có cột -> bỏ qua
+        if (!fields.some((f) => f === null || f === undefined) && i.confusables_cn !== null) return;
         setEnriching(true);
         api<{ data: Enriched }>("/api/enrich", { json: { id: i.id } })
           .then((e) => !off && setExtra(e.data || {}))
@@ -170,7 +173,11 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
   const storyAi = zh ? !i.story_cn && !!extra.story_cn : !i.story_vn && !!extra.story_vn;
   const syn = i.synonyms ? splitList(i.synonyms) : extra.synonyms || [];
   const ant = i.antonyms ? splitList(i.antonyms) : extra.antonyms || [];
-  const confuse = i.confusables || extra.confusables || "";
+  const confuseVi = i.confusables || extra.confusables || "";
+  const confuseCn = i.confusables_cn || extra.confusables_cn || "";
+  // giao diện 中文: dùng bản 注意 tiếng Trung; chưa dịch xong thì tạm hiện bản tiếng Việt
+  const confuse = zh ? confuseCn || (enriching ? "" : confuseVi) : confuseVi;
+  const confuseAi = zh ? !i.confusables_cn && !!extra.confusables_cn : !i.confusables;
   const hsk = hskLabel(i.hsk_level);
 
   // Bấm lưu -> mở hộp chọn bộ thẻ (lưu vào bộ nào / tạo bộ mới)
@@ -190,6 +197,7 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
   const Tag = ({ w, tone }: { w: string; tone: "syn" | "ant" }) => (
     <button
       onClick={() => onNavigate(w, d.links[w])}
+      onMouseEnter={() => d.links[w] && prefetchIdiom(d.links[w])}
       className={`font-han nb-press rounded-sm px-3 py-1.5 text-base font-bold ring-2 ${tone === "syn" ? "bg-emerald-50 text-emerald-700 ring-black" : "bg-red-50 text-red-700 ring-black"}`}
     >
       {w}
@@ -370,10 +378,11 @@ export default function IdiomDetail({ id, onNavigate }: { id: string; onNavigate
             </div>
           </Card>
 
-          {confuse && (
-            <Card title={t("d.confuse")} icon={<span className="text-2xl"><Icon n="bulb" /></span>} tone="yellow" ai={!i.confusables}>
-              <ul className="space-y-2">
-                {splitPipe(confuse).flatMap((c) => c.split(/;|；/)).filter(Boolean).map((c, k) => (
+          {(confuse || (zh && enriching && confuseVi)) && (
+            <Card title={t("d.confuse")} icon={<span className="text-2xl"><Icon n="bulb" /></span>} tone="yellow" ai={confuseAi}>
+              {!confuse && <div className="skeleton h-16 rounded-sm" />}
+              <ul className={`space-y-2 ${zh ? "font-han" : ""}`}>
+                {splitPipe(confuse).flatMap((c) => (zh ? [c] : c.split(/;|；/))).filter(Boolean).map((c, k) => (
                   <li key={k} className="flex gap-2 text-amber-900">
                     <span>•</span>
                     <span>

@@ -16,12 +16,17 @@ export const CONTENT_FIELDS = [
   "synonyms",
   "antonyms",
   "confusables",
+  // cột thêm ở migration 005 (bản tiếng Trung của mục 注意)
+  "confusables_cn",
 ] as const;
 export type ContentField = (typeof CONTENT_FIELDS)[number];
 
-/** Cột thiếu = null/undefined. Chuỗi rỗng '' là cố ý (vd. char_breakdown của từ láy) nên KHÔNG coi là thiếu. */
+/**
+ * Cột thiếu = null. Chuỗi rỗng '' là cố ý (vd. char_breakdown của từ láy) nên KHÔNG coi là thiếu.
+ * confusables_cn chỉ được coi là thiếu khi DB đã có cột này (giá trị null, không phải undefined).
+ */
 export function missingFields(i: Partial<Idiom>): ContentField[] {
-  return CONTENT_FIELDS.filter((f) => i[f] === null || i[f] === undefined);
+  return CONTENT_FIELDS.filter((f) => (f === "confusables_cn" ? i[f] === null : i[f] === null || i[f] === undefined));
 }
 
 const SPEC: Record<ContentField, string> = {
@@ -36,6 +41,7 @@ const SPEC: Record<ContentField, string> = {
   synonyms: `"synonyms": ["0-5 thành ngữ gần nghĩa có thật (giản thể)"]`,
   antonyms: `"antonyms": ["0-5 thành ngữ trái nghĩa có thật (giản thể)"]`,
   confusables: `"confusables": ["0-3 mục LƯU Ý THẬT SỰ CÓ GIÁ TRỊ cho HỌC SINH VIỆT NAM, mỗi mục bắt đầu bằng thành ngữ tiếng Trung rồi dấu hai chấm, phần giải thích 100% tiếng Việt. Chỉ được chọn các loại: (1) dễ viết sai chữ (chữ nào hay bị viết thành chữ nào); (2) người Việt thường dịch/hiểu sai theo thói quen (vd. 亡羊补牢 hay bị dịch 'mất bò mới lo làm chuồng' nên bị hiểu là chê hối hận muộn, thật ra mang nghĩa tích cực: sai rồi sửa vẫn kịp); (3) thành ngữ khác thật sự dễ nhầm và KHÁC NHAU rõ, giải thích khác ở đâu. CẤM các câu vô giá trị kiểu 'dễ nhầm với X vì X phổ biến hơn'. Không có gì đáng lưu ý thì trả mảng rỗng []. Ví dụ: '亡羊补牢: người Việt hay dịch là “mất bò mới lo làm chuồng” nên tưởng là lời chê; thực ra khuyên sai thì sửa ngay vẫn chưa muộn.'"]`,
+  confusables_cn: `"confusables_cn": ["bản dịch TIẾNG TRUNG GIẢN THỂ của từng mục confusables, ĐÚNG số mục và ĐÚNG thứ tự; mỗi mục dạng '成语：中文说明'. Dịch tự nhiên như từ điển Trung Quốc viết cho người học, giữ đủ ý (chữ dễ viết sai, cách hiểu sai thường gặp, điểm khác nhau). Không có chữ Quốc ngữ. confusables rỗng thì trả []. Ví dụ: '亡羊补牢：越南学生常按越南俗语理解为“事后才后悔、为时已晚”的贬义，其实是褒义，指出了问题及时补救，还不算晚。'"]`,
 };
 
 type Raw = Record<string, unknown>;
@@ -80,6 +86,17 @@ function cleanConfusable(item: string, hanzi: string): string | null {
   return `${head}: ${body.replace(/\|/g, "/")}`;
 }
 
+/** Mục 注意 tiếng Trung: "成语：中文说明" — không lẫn tiếng Việt */
+function cleanConfusableCn(item: string): string | null {
+  const t = toSimplified(item.trim());
+  const m = t.match(/^\s*([\u3400-\u9fff]{2,12}(?:\s*(?:↔|与|和|\/)\s*[\u3400-\u9fff]{2,12})?)\s*[:：]\s*(.+)$/);
+  if (!m) return null;
+  const body = m[2].trim();
+  if (/[à-ỹđ]/i.test(body)) return null; // còn chữ tiếng Việt
+  if ((body.match(/[\u3400-\u9fff]/g) || []).length < 6) return null;
+  return `${m[1]}：${body.replace(/\|/g, "/")}`;
+}
+
 /** Chuyển kết quả AI về đúng định dạng lưu DB (chuỗi), chỉ các cột được yêu cầu */
 export function toDbValues(raw: Raw, fields: ContentField[], hanzi: string, existing: Partial<Idiom> = {}): Partial<Record<ContentField, string>> {
   const out: Partial<Record<ContentField, string>> = {};
@@ -88,6 +105,7 @@ export function toDbValues(raw: Raw, fields: ContentField[], hanzi: string, exis
     let v = raw[f];
     if (v === undefined || v === null) {
       if (f === "story_cn" || f === "story_vn" || f === "confusables") v = ""; // AI bỏ trống -> EMPTY
+      else if (f === "confusables_cn") continue; // xử lý sau, phụ thuộc confusables
       else continue;
     }
     if (zhFields.includes(f)) v = Array.isArray(v) ? v.map((x) => toSimplified(String(x ?? ""))) : toSimplified(String(v));
@@ -101,6 +119,8 @@ export function toDbValues(raw: Raw, fields: ContentField[], hanzi: string, exis
     } else if (f === "confusables") {
       const items = Array.isArray(v) ? v.map((x) => String(x ?? "")) : String(v).split(/\|/);
       s = items.map((x) => cleanConfusable(x, hanzi)).filter(Boolean).slice(0, 3).join("|");
+    } else if (f === "confusables_cn") {
+      continue;
     } else if (f === "char_breakdown") {
       // ép định dạng "chữ: nghĩa | chữ: nghĩa" nếu AI lỡ dùng ngoặc đơn; chữ Hán về giản thể
       s = String(v)
@@ -117,6 +137,17 @@ export function toDbValues(raw: Raw, fields: ContentField[], hanzi: string, exis
     } else s = String(v).trim();
     out[f] = s;
   }
+  if (fields.includes("confusables_cn")) {
+    // bản tiếng Trung phải khớp số mục với bản tiếng Việt (đã làm sạch); thiếu/lệch thì để lần sau
+    const vi = out.confusables ?? (existing.confusables as string | null | undefined);
+    if (vi === "") out.confusables_cn = "";
+    else if (vi) {
+      const want = vi.split("|").filter(Boolean).length;
+      const v = raw.confusables_cn;
+      const items = (Array.isArray(v) ? v.map((x) => String(x ?? "")) : String(v ?? "").split(/\|/)).map(cleanConfusableCn).filter(Boolean) as string[];
+      if (items.length >= want && want > 0) out.confusables_cn = items.slice(0, want).join("|");
+    }
+  }
   if (fields.includes("story_vn")) {
     const cn = out.story_cn ?? (existing.story_cn as string | null | undefined);
     if (cn === "" ) out.story_vn = ""; // không có câu chuyện tiếng Trung -> tiếng Việt cũng EMPTY
@@ -131,18 +162,22 @@ export function toDbValues(raw: Raw, fields: ContentField[], hanzi: string, exis
 /** Gọi AI sinh các cột còn thiếu */
 export async function generateFields(i: Pick<Idiom, "hanzi" | "pinyin"> & Partial<Idiom>, fields: ContentField[]): Promise<Raw> {
   // story_vn phụ thuộc story_cn: nếu kho đã có story_cn thì chỉ dịch; nếu story_cn đang trống ('') thì khỏi hỏi
-  const ask = fields.filter((f) => !(f === "story_vn" && i.story_cn === ""));
+  const ask = fields.filter((f) => !(f === "story_vn" && i.story_cn === "") && !(f === "confusables_cn" && i.confusables === ""));
   if (!ask.length) return {};
   const storyCtx =
     ask.includes("story_vn") && !ask.includes("story_cn") && i.story_cn
       ? `\nstory_cn ĐÃ CÓ trong kho (hãy dịch sát đoạn này cho story_vn): ${i.story_cn}`
+      : "";
+  const confCtx =
+    ask.includes("confusables_cn") && !ask.includes("confusables") && i.confusables
+      ? `\nconfusables ĐÃ CÓ trong kho (${i.confusables.split("|").filter(Boolean).length} mục, ngăn bằng |) — hãy dịch sát từng mục sang tiếng Trung cho confusables_cn: ${i.confusables}`
       : "";
   return geminiJSON<Raw>({
     temperature: 0.2,
     system:
       "Bạn là chuyên gia Hán ngữ học soạn từ điển thành ngữ Trung–Việt cho học sinh Việt Nam. Chỉ dùng thông tin chính xác, đối chiếu tri thức từ các nguồn uy tín (Baidu Baike, 汉典, 成语词典). TUYỆT ĐỐI không bịa điển tích; không chắc thì trả chuỗi rỗng ''. Mọi chữ Hán phải là GIẢN THỂ.",
     prompt: `Thành ngữ: ${i.hanzi} (${i.pinyin || ""})
-Thông tin đã có: 释义: ${i.meaning_cn || "—"}; Nghĩa Việt: ${i.meaning_vn || "—"}; Xuất xứ (出处): ${i.origin || "—"}${storyCtx}
+Thông tin đã có: 释义: ${i.meaning_cn || "—"}; Nghĩa Việt: ${i.meaning_vn || "—"}; Xuất xứ (出处): ${i.origin || "—"}${storyCtx}${confCtx}
 Hãy trả về JSON object CHỈ gồm các khóa:
 {${ask.map((f) => SPEC[f]).join(",\n")}}`,
   });

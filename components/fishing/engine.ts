@@ -37,9 +37,11 @@ export const SPECIES: Species[] = [
   { id: "tang", vi: "Cá đuôi gai xanh", zh: "蓝刺尾鱼", rarity: "uncommon", pts: 25, depth: [0.4, 0.9], speed: [60, 95], str: 0.8, scale: 1.1, weight: 8 },
   { id: "lionfish", vi: "Cá sư tử", zh: "狮子鱼", rarity: "uncommon", pts: 30, depth: [0.55, 0.92], speed: [30, 50], str: 0.8, scale: 1, weight: 6 },
   { id: "puffer", vi: "Cá nóc", zh: "河豚", rarity: "rare", pts: 40, depth: [0.5, 0.95], speed: [30, 45], str: 0.95, scale: 1.2, weight: 4 },
-  { id: "tuna", vi: "Cá ngừ vây xanh", zh: "蓝鳍金枪鱼", rarity: "rare", pts: 55, depth: [0.2, 0.6], speed: [95, 130], str: 1.1, scale: 1, weight: 3 },
+  { id: "tuna", vi: "Cá ngừ vây xanh", zh: "蓝鳍金枪鱼", rarity: "rare", pts: 55, depth: [0.2, 0.6], speed: [80, 110], str: 1.05, scale: 1, weight: 9 },
   { id: "angler", vi: "Cá lồng đèn", zh: "鮟鱇鱼", rarity: "rare", pts: 60, depth: [0.86, 0.98], speed: [25, 40], str: 1.0, scale: 1, weight: 2.5 },
-  { id: "swordfish", vi: "Cá kiếm", zh: "剑鱼", rarity: "legendary", pts: 90, depth: [0.3, 0.7], speed: [110, 150], str: 1.25, scale: 1, weight: 1.2 },
+  { id: "swordfish", vi: "Cá kiếm", zh: "剑鱼", rarity: "legendary", pts: 90, depth: [0.3, 0.7], speed: [90, 120], str: 1.2, scale: 1, weight: 1.8 },
+  // cá mập: không sinh ngẫu nhiên (weight 0) — mấy con cá mập tuần tra đều câu được
+  { id: "shark", vi: "Cá mập", zh: "鲨鱼", rarity: "legendary", pts: 100, depth: [0.3, 0.65], speed: [55, 70], str: 1.3, scale: 1, weight: 0 },
   { id: "carpGold", vi: "Cá chép vàng may mắn", zh: "幸运金鲤", rarity: "legendary", pts: 120, depth: [0.7, 0.97], speed: [45, 60], str: 1.15, scale: 1.7, weight: 1.2 },
 ];
 export const RARITY_COLOR: Record<Rarity, string> = { common: "#DCE3EA", uncommon: "#2ED573", rare: "#1E90FF", legendary: "#FFD23F" };
@@ -270,6 +272,7 @@ export class FishingEngine {
   private snapT = 0;
   private rodKick = 0;
   private tickT = 0;
+  private hookVx = 0;
 
   constructor(cv: HTMLCanvasElement, emit: (e: GameEvent) => void) {
     this.cv = cv;
@@ -349,7 +352,11 @@ export class FishingEngine {
       const y = this.depthY(rnd(depth[0], depth[1]));
       this.fish.push({ role, sp: null, sprite, scale, x: rnd(100, this.worldW - 100), y, vy: 0, baseY: y, dir: Math.random() < 0.5 ? 1 : -1, speed: rnd(speed[0], speed[1]), phase: rnd(0, 6), state: "swim", timer: 0, jumpIn: rnd(2, 6) });
     };
-    add("shark", "shark", [0.35, 0.65], [70, 85]);
+    const sharkSp = SPECIES.find((x) => x.id === "shark")!;
+    for (let i = 0; i < 2; i++) {
+      add("shark", "shark", [0.35, 0.62], [55, 70]);
+      this.fish[this.fish.length - 1].sp = sharkSp;
+    }
     for (let i = 0; i < 3; i++) add("dolphin", "dolphin", [0.02, 0.12], [120, 150]);
     for (let i = 0; i < 2; i++) add("turtle", "turtle", [0.2, 0.7], [25, 35]);
     for (let i = 0; i < 2; i++) add("manta", "manta", [0.5, 0.85], [30, 45]);
@@ -521,9 +528,10 @@ export class FishingEngine {
       }
       case "bite": {
         this.biteT -= dt;
-        if (this.biter) this.attach(this.biter, Math.sin(this.t * 35) * 3);
+        if (this.biter) this.attach(this.biter, Math.sin(this.t * 18) * 1.5, dt);
         if (pressed) {
           this.rodKick = 1;
+          this.hookVx = 0;
           this.tension = 0.25;
           this.stamina = 1;
           this.surge = 0;
@@ -566,10 +574,15 @@ export class FishingEngine {
         this.tension = clamp(this.tension, 0, 1.05);
         this.hook.y = Math.min(this.hook.y, this.seabed - 16);
         const hx = this.hand().x;
-        this.hook.x += Math.sin(this.t * 1.7 + f.phase) * 60 * pull * dt;
+        const x0 = this.hook.x;
+        // cá kéo qua lại chậm rãi, mạnh hơn khi vùng vẫy (surge)
+        this.hook.x += Math.sin(this.t * 0.9 + f.phase) * 42 * pull * dt;
         this.hook.x = clamp(this.hook.x, hx - 280, hx + 280);
-        f.dir = Math.cos(this.t * 1.7 + f.phase) > 0 ? 1 : -1;
-        this.attach(f, Math.sin(this.t * 25) * 2);
+        // hướng đầu cá theo vận tốc đã làm mượt, có ngưỡng trễ -> không lật hình qua lại
+        this.hookVx += ((this.hook.x - x0) / Math.max(dt, 0.001) - this.hookVx) * Math.min(1, dt * 3);
+        if (this.hookVx > 12) f.dir = 1;
+        else if (this.hookVx < -12) f.dir = -1;
+        this.attach(f, Math.sin(this.t * 6) * (this.surge > 0 ? 2 : 0.8), dt);
         if (Math.random() < dt * 8) this.parts.push({ x: this.hook.x, y: this.hook.y, vx: rnd(-10, 10), vy: rnd(-45, -20), life: 1.4, max: 1.4, color: "#BFF3FF", size: Math.max(2, this.px - 1), grav: -10 });
         if (this.tension >= 1) {
           this.loseFish(true);
@@ -603,7 +616,12 @@ export class FishingEngine {
           this.splash(dst.x, dst.y, gold ? 30 : 14, gold ? "#FFD23F" : "#9FEFFF");
           this.fish = this.fish.filter((x) => x !== f);
           this.biter = null;
-          this.spawnFish(false);
+          if (f.role === "shark") {
+            // một con cá mập khác bơi vào từ mép biển
+            const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
+            const y = this.depthY(rnd(0.35, 0.62));
+            this.fish.push({ ...f, x: dir > 0 ? -300 : this.worldW + 100, y, baseY: y, dir, state: "swim", timer: 0, angle: 0 });
+          } else this.spawnFish(false);
           this.emit({ type: "sound", name: gold || f.sp!.rarity === "rare" ? "legend" : "catch" });
           this.setMode("idle");
           this.emit({ type: "caught", species: f.sp! });
@@ -638,18 +656,22 @@ export class FishingEngine {
   private fpx(f: Fish) {
     return Math.max(2, Math.round((this.px - 1) * f.scale));
   }
-  private attach(f: Fish, jitter: number) {
+  /** gắn cá vào lưỡi câu: miệng cá bám theo mồi, chuyển động được làm mượt (không giật, không nhảy hình) */
+  private attach(f: Fish, jitter: number, dt: number) {
     const w = sw(f.sprite) * this.fpx(f);
     const h = sh(f.sprite) * this.fpx(f);
-    f.x = f.dir < 0 ? this.hook.x - this.fpx(f) : this.hook.x - w + this.fpx(f);
-    f.y = this.hook.y - h / 2 + jitter;
+    const tx = f.dir < 0 ? this.hook.x - w * 0.04 : this.hook.x - w * 0.96;
+    const ty = this.hook.y - h * 0.55 + jitter;
+    const k = Math.min(1, dt * 10);
+    f.x += (tx - f.x) * k;
+    f.y += (ty - f.y) * k;
   }
   private loseFish(snap = false) {
     const f = this.biter || this.curious;
     if (f) {
       f.state = "flee";
       f.dir = f.x + 10 > this.hook.x ? 1 : -1;
-      f.speed = (f.sp?.speed[1] || 80) * 2.6;
+      f.speed = (f.sp?.speed[1] || 80) * 1.6;
       f.timer = 3;
       f.vy = 0;
     }
@@ -663,7 +685,7 @@ export class FishingEngine {
 
   private updateCreatures(dt: number) {
     const hookIn = this.mode === "line" && this.hook.y > this.surf(this.hook.x) + 10;
-    const shark = this.fish.find((f) => f.role === "shark");
+    const shark = this.fish.find((f) => f.role === "shark" && f.state !== "hooked");
     const sharkW = shark ? sw("shark") * this.fpx(shark) : 0;
     // đầu đàn cá mòi
     for (const s of this.schoolLeads) {
@@ -731,7 +753,22 @@ export class FishingEngine {
           if (Math.random() < dt * 0.25) this.parts.push({ x: f.dir < 0 ? f.x : f.x + w, y: f.y + h / 3, vx: 0, vy: -30, life: 2, max: 2, color: "#DFF9FF", size: Math.max(2, this.px - 1), grav: -5 });
           break;
         }
-        case "shark":
+        case "shark": {
+          if (f.state === "curious") this.approach(f, dt, w, h, hookIn);
+          else if (f.state === "flee") {
+            f.x += f.dir * f.speed * dt;
+            f.timer -= dt;
+            if (f.timer <= 0) {
+              f.state = "swim";
+              f.speed = rnd(55, 70);
+            }
+          } else {
+            f.x += f.dir * f.speed * dt;
+            f.y += (f.baseY + Math.sin(this.t * 0.5 + f.phase) * 24 - f.y) * Math.min(1, dt);
+            this.maybeCurious(f, dt, w, h, hookIn);
+          }
+          break;
+        }
         case "turtle":
         case "manta": {
           f.x += f.dir * f.speed * dt;
@@ -777,43 +814,54 @@ export class FishingEngine {
     }
   }
 
-  private maybeCurious(f: Fish, dt: number, w: number, h: number, hookIn: boolean) {
-    if (!hookIn || this.curious || !f.sp) return;
-    const mouthX = f.dir < 0 ? f.x : f.x + w;
-    const dx = this.hook.x - mouthX;
-    const dy = this.hook.y - (f.y + h / 2);
-    if (Math.abs(dx) < 180 && Math.abs(dy) < 85 && Math.sign(dx) === f.dir && Math.random() < dt * 1.5) {
+  /** miệng cá (cá vẽ hướng trái: miệng ở mép trái; lật hướng phải: mép phải) */
+  private mouth(f: Fish, w: number, h: number) {
+    return { x: f.dir < 0 ? f.x + w * 0.04 : f.x + w * 0.96, y: f.y + h * 0.55 };
+  }
+  private maybeCurious(f: Fish, _dt: number, w: number, h: number, hookIn: boolean) {
+    if (!hookIn || !f.sp || this.mode !== "line") return;
+    const m = this.mouth(f, w, h);
+    const dx = this.hook.x - m.x;
+    const dy = this.hook.y - m.y;
+    // đưa mồi chạm đúng miệng cá -> cá cắn câu ngay
+    if (Math.hypot(dx, dy) < Math.max(16, h * 0.5)) return this.bite(f);
+    // mồi ở ngay trước mặt cá -> cá bơi tới đớp (không còn phụ thuộc may rủi)
+    if (!this.curious && Math.abs(dx) < 170 && Math.abs(dy) < Math.max(60, h) && Math.sign(dx) === f.dir) {
       f.state = "curious";
-      f.timer = 5;
+      f.timer = 8;
       this.curious = f;
     }
   }
+  private bite(f: Fish) {
+    if (this.curious && this.curious !== f) this.curious.state = "swim";
+    f.state = "hooked";
+    this.curious = null;
+    this.biter = f;
+    const r = f.sp!.rarity;
+    this.biteT = r === "legendary" ? 0.9 : r === "rare" ? 1 : 1.15;
+    this.emit({ type: "sound", name: "bite" });
+    this.emit({ type: "bite", species: f.sp! });
+    this.ring(this.hook.x);
+    this.setMode("bite");
+  }
   private approach(f: Fish, dt: number, w: number, h: number, hookIn: boolean) {
-    if (!hookIn) {
+    if (!hookIn || this.mode !== "line") {
       f.state = "swim";
-      this.curious = null;
+      if (this.curious === f) this.curious = null;
       return;
     }
-    const mouthX = f.dir < 0 ? f.x : f.x + w;
-    const dx = this.hook.x - mouthX;
-    const dy = this.hook.y - (f.y + h / 2);
-    f.dir = dx > 0 ? 1 : -1;
+    const m = this.mouth(f, w, h);
+    const dx = this.hook.x - m.x;
+    const dy = this.hook.y - m.y;
+    // chỉ quay đầu khi mồi đã ở hẳn phía sau (tránh lật hình liên tục -> cá nhấp nháy)
+    if (Math.sign(dx) !== f.dir && Math.abs(dx) > w * 0.6) f.dir = dx > 0 ? 1 : -1;
     const d = Math.hypot(dx, dy) || 1;
-    const v = Math.max(f.speed * 1.3, 110);
+    const v = Math.min(d / Math.max(dt, 0.001), Math.max(f.speed * 1.2, 100));
     f.x += (dx / d) * v * dt;
     f.y += (dy / d) * v * dt;
     f.timer -= dt;
-    if (d < 10) {
-      f.state = "hooked";
-      this.curious = null;
-      this.biter = f;
-      const r = f.sp!.rarity;
-      this.biteT = r === "legendary" ? 0.75 : r === "rare" ? 0.85 : 1;
-      this.emit({ type: "sound", name: "bite" });
-      this.emit({ type: "bite", species: f.sp! });
-      this.ring(this.hook.x);
-      this.setMode("bite");
-    } else if (f.timer <= 0 || this.hold) {
+    if (d < Math.max(12, h * 0.45)) this.bite(f);
+    else if (f.timer <= 0) {
       f.state = "flee";
       f.dir = (dx > 0 ? -1 : 1) as 1 | -1;
       f.timer = 1.2;
@@ -1452,7 +1500,7 @@ export class FishingEngine {
     let sprite = f.sprite;
     if (f.role === "jelly" && Math.floor(this.t * 2 + f.phase) % 2) sprite = "jelly2";
     const img = tinted(sprite, f.dir > 0, this.pal.water[Math.min(7, Math.round(d * 7))], tintA);
-    const wig = f.state === "hooked" ? Math.round(Math.sin(this.t * 30)) * fp : 0;
+    const wig = f.state === "hooked" && this.mode === "bite" ? Math.round(Math.sin(this.t * 16) * 0.6) * fp : 0;
     if (f.angle) {
       g.save();
       g.translate(x + w / 2, Math.round(f.y) + h / 2);

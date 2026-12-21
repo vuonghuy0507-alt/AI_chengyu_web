@@ -73,7 +73,7 @@ const dict = {
   "d.noBreakdown": { vi: "Thành ngữ này không cần chiết tự (từ láy).", zh: "此成语为叠词，无需拆字。" },
   "d.syn": { vi: "Đồng nghĩa", zh: "近义词" },
   "d.ant": { vi: "Trái nghĩa", zh: "反义词" },
-  "d.confuse": { vi: "Lưu ý", zh: "温馨提示" },
+  "d.confuse": { vi: "Lưu ý", zh: "注意" },
   "d.noStory": { vi: "Thành ngữ này chưa có câu chuyện trong kho.", zh: "该成语暂无典故。" },
   "d.copy": { vi: "Copy thành ngữ", zh: "复制成语" },
   "d.save": { vi: "Lưu vào thẻ ôn tập", zh: "加入复习卡片" },

@@ -9,6 +9,7 @@ import { Shell } from "../Decor";
 import HandwritingPad from "./HandwritingPad";
 
 import { Icon } from "@/components/pixel/Pixel";
+import { prefetchIdiom, prefetchProps } from "./idiomCache";
 interface Guess {
   hanzi: string;
   pinyin: string;
@@ -195,7 +196,11 @@ export default function SearchBox({
     return (
       <li>
         <button
-          onMouseEnter={() => setActive(idx)}
+          onMouseEnter={() => {
+            setActive(idx);
+            if ("id" in item) prefetchIdiom(item.id);
+          }}
+          onTouchStart={() => "id" in item && prefetchIdiom(item.id)}
           onClick={() => pick(item)}
           className={`flex min-h-11 w-full items-center gap-3 rounded-sm border-2 px-3 py-2 text-left ${active === idx ? "border-black bg-buoy" : "border-transparent hover:border-black hover:bg-sand"}`}
         >
@@ -270,6 +275,7 @@ export default function SearchBox({
             {hist.map((h) => (
               <li key={h.id} className="flex items-center gap-1">
                 <button
+                  {...prefetchProps(h.id)}
                   onClick={() => pick({ id: h.id, hanzi: h.hanzi, pinyin: h.pinyin } as IdiomLite)}
                   className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-sm border-2 border-transparent px-3 py-1.5 text-left hover:border-black hover:bg-sand"
                 >

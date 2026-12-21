@@ -17,7 +17,7 @@ export default function GlobalLoading({ active }: { active: boolean }) {
           className="fixed inset-0 z-[150] bg-[#7EC8FF]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: 0.15 } }}
-          exit={{ opacity: 0, transition: { duration: 0.18, delay: 0.3 } }}
+          exit={{ opacity: 0, transition: { duration: 0.15 } }}
         >
           <LoadingScene text={t("loading.text")} />
         </motion.div>
